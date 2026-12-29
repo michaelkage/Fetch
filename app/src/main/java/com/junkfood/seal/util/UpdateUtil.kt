@@ -188,6 +188,10 @@ object UpdateUtil {
 
                     try {
                         client.newCall(requestBuilder.build()).execute().use { response ->
+                            if (response.code == 206 && offset == 0L) {
+                                partial.delete()
+                                throw IOException("GitHub returned partial APK content without a resume request.")
+                            }
                             if (response.code == 416 && offset > 0L) {
                                 partial.delete()
                                 throw IOException("The saved APK fragment is no longer valid; restarting the download.")
