@@ -160,10 +160,10 @@ object DownloadUtil {
                         }
                         val body = response.body ?: throw IOException("Media server returned an empty file.")
                         val directory =
-                            if (mediaType == "audio") {
-                                File(audioDownloadDir)
-                            } else {
-                                File(videoDownloadDir, "Photos")
+                            when (mediaType) {
+                                "audio" -> File(audioDownloadDir)
+                                "image" -> File(videoDownloadDir, "Photos")
+                                else -> File(videoDownloadDir)
                             }
                         if (!directory.exists() && !directory.mkdirs()) {
                             throw IOException("Fetch could not create the download folder.")
@@ -176,12 +176,22 @@ object DownloadUtil {
                             (urlExtension.ifBlank { mimeExtension.orEmpty() })
                                 .lowercase(Locale.ROOT)
                                 .takeIf { it.matches(Regex("[a-z0-9]{2,5}")) }
-                                ?: if (mediaType == "audio") "m4a" else "jpg"
+                                ?: when (mediaType) {
+                                    "audio" -> "m4a"
+                                    "video" -> "mp4"
+                                    else -> "jpg"
+                                }
                         val safeTitle =
                             title.replace(Regex("[^A-Za-z0-9._ -]"), "_")
                                 .trim()
                                 .take(72)
-                                .ifBlank { if (mediaType == "audio") "TikTok_audio" else "TikTok_photo" }
+                                .ifBlank {
+                                    when (mediaType) {
+                                        "audio" -> "Audio"
+                                        "video" -> "Video"
+                                        else -> "Photo"
+                                    }
+                                }
                         val suffix = taskId.hashCode().toString().replace("-", "")
                         val target = File(directory, "${safeTitle}_$suffix.$extension")
                         val temporary = File(directory, target.name + ".part")
