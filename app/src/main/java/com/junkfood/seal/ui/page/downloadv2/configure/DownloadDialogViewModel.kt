@@ -226,10 +226,8 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
                         }
                     }
                     .onFailure { throwable ->
-                        if (currentCoroutineContext().isActive) {
-                            withContext(Dispatchers.Main) {
-                                mSheetStateFlow.update { SheetState.Error(action, throwable = throwable) }
-                            }
+                        withContext(Dispatchers.Main) {
+                            mSheetStateFlow.update { SheetState.Error(action, throwable = throwable) }
                         }
                     }
             }
