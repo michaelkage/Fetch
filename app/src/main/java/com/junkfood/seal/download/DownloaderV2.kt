@@ -251,12 +251,21 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
         val playlistIndex = if (taskInfo is TypeInfo.Playlist) taskInfo.index else null
         scope
             .launch(Dispatchers.Default) {
-                DownloadUtil.fetchVideoInfoFromUrl(
+                NotificationUtil.notifyProgress(
+                    title = viewState.title.ifBlank { url },
+                    notificationId = notificationId,
+                    progress = 0,
+                    taskId = id,
+                    text = appContext.getString(R.string.fetching_info),
+                )
+                DownloadUtil.withExtractorRecovery {
+                    DownloadUtil.fetchVideoInfoFromUrl(
                         url = url,
                         playlistIndex = playlistIndex,
                         preferences = preferences,
                         taskKey = id,
                     )
+                }
                     .onSuccess {
                         info = it
                         downloadState = ReadyWithInfo
@@ -286,7 +295,15 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
         }
         scope
             .launch(Dispatchers.Default) {
-                DownloadUtil.downloadVideo(
+                NotificationUtil.notifyProgress(
+                    notificationId = notificationId,
+                    progress = 0,
+                    text = appContext.getString(R.string.download_preparing),
+                    title = viewState.title,
+                    taskId = id,
+                )
+                DownloadUtil.withExtractorRecovery {
+                    DownloadUtil.downloadVideo(
                         videoInfo = info,
                         taskId = id,
                         downloadPreferences = preferences,
@@ -308,6 +325,7 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                             }
                         },
                     )
+                }
                     .onSuccess { pathList ->
                         downloadState = Completed(pathList.firstOrNull())
 
@@ -340,9 +358,10 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                         downloadState = Error(throwable = throwable, action = Download)
                         NotificationUtil.notifyError(
                             title = viewState.title,
-                            textId = R.string.fetch_info_error_msg,
+                            textId = R.string.download_error_msg,
                             notificationId = notificationId,
                             report = throwable.stackTraceToString(),
+                            message = DownloadUtil.userFacingError(throwable),
                         )
                     }
             }
