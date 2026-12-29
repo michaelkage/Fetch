@@ -36,7 +36,7 @@ object TikTokPhotoResolver {
         Regex("""/@[^/]+/(?:photo|video)/(\d+)""", RegexOption.IGNORE_CASE)
 
     fun canHandle(url: String): Boolean =
-        photoUrlPattern.containsMatchIn(url) || shortUrlPattern.matches(url.substringBefore('?'))
+        photoUrlPattern.containsMatchIn(url) || shortUrlPattern.matches(url.substringBefore('#').substringBefore('?'))
 
     fun resolve(url: String, taskKey: String = url): Result<PlaylistResult> = runCatching {
         val directPhotoMatch = photoUrlPattern.find(url)
