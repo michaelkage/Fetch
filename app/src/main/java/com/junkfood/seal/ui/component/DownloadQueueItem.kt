@@ -76,6 +76,7 @@ fun PlaylistItem(
     imageModel: Any = R.drawable.sample,
     title: String = "sample title ".repeat(5),
     author: String? = "author sample ".repeat(5),
+    mediaKind: String? = null,
     onClick: () -> Unit = {},
 ) {
     Surface(modifier = Modifier.fillMaxWidth().selectable(selected) { onClick() }) {
@@ -120,6 +121,15 @@ fun PlaylistItem(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                mediaKind?.takeIf { it.isNotBlank() }?.let {
+                    Text(
+                        modifier = Modifier.padding(top = 3.dp),
+                        text = it.uppercase(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
                     )
                 }
             }
