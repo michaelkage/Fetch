@@ -385,6 +385,7 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                     title = media.fileName,
                     mediaType = media.mediaType,
                     taskId = id,
+                    referer = media.referer,
                 ) { progressPercentage, _, text ->
                     when (val preState = downloadState) {
                         is Running -> {
