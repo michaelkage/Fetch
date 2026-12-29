@@ -84,7 +84,11 @@ object DownloadUtil {
     suspend fun <T> withExtractorRecovery(operation: () -> Result<T>): Result<T> {
         val firstAttempt = operation()
         val failure = firstAttempt.exceptionOrNull() ?: return firstAttempt
-        if (!failure.isLikelyExtractorFailure()) return firstAttempt
+        // Never refresh yt-dlp for a problem that an update cannot fix: access restrictions,
+        // expired sessions, rate limits, missing posts, or ordinary network failures.
+        if (failure.isAccessOrTransportFailure() || !failure.isLikelyExtractorFailure()) {
+            return firstAttempt
+        }
 
         return try {
             extractorUpdateMutex.lock()
@@ -262,6 +266,34 @@ object DownloadUtil {
             }
         }
 
+    private fun Throwable.isAccessOrTransportFailure(): Boolean {
+        val message = generateSequence(this) { it.cause }
+            .mapNotNull { it.message }
+            .joinToString(" ")
+            .lowercase(Locale.ROOT)
+        return listOf(
+            "http error 401",
+            "http error 403",
+            "http error 404",
+            "http error 429",
+            "unauthorized",
+            "forbidden",
+            "too many requests",
+            "rate limit",
+            "login required",
+            "sign in",
+            "private video",
+            "private post",
+            "cookies",
+            "timed out",
+            "timeout",
+            "connection reset",
+            "network is unreachable",
+            "unknownhostexception",
+            "unable to resolve host",
+        ).any(message::contains)
+    }
+
     private fun Throwable.isLikelyExtractorFailure(): Boolean {
         val message = generateSequence(this) { it.cause }
             .mapNotNull { it.message }
@@ -277,7 +309,6 @@ object DownloadUtil {
             "nsig extraction",
             "challenge solving",
             "please report this issue",
-            "unable to download webpage: http error 403",
         ).any(message::contains)
     }
 
