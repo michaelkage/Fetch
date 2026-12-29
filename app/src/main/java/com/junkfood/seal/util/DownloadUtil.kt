@@ -386,9 +386,12 @@ object DownloadUtil {
                     } else {
                         addOption("--dump-single-json")
                     }
-                    addOption("-R", "1")
+                    addOption("--retries", "3")
+                    addOption("--extractor-retries", "3")
+                    addOption("--fragment-retries", "10")
+                    addOption("--file-access-retries", "3")
                     addOption("--no-playlist")
-                    addOption("--socket-timeout", "5")
+                    addOption("--socket-timeout", "15")
                 }
             return getVideoInfo(request, taskKey)
         }
