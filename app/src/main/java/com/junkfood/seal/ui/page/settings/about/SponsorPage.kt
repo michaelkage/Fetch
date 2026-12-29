@@ -70,7 +70,7 @@ import com.junkfood.seal.ui.component.SealModalBottomSheet
 import com.junkfood.seal.ui.component.SponsorItem
 import com.junkfood.seal.ui.component.gitHubAvatar
 import com.junkfood.seal.ui.component.gitHubProfile
-import com.junkfood.seal.ui.theme.SealTheme
+import com.junkfood.seal.ui.theme.FetchTheme
 import com.junkfood.seal.util.PreferenceUtil.updateInt
 import com.junkfood.seal.util.SHOW_SPONSOR_MSG
 import com.junkfood.seal.util.SocialAccount
@@ -455,7 +455,7 @@ private fun SponsorDialogContentPreview() {
             tier = Tier(10),
         )
 
-    SealTheme {
+    FetchTheme {
         Surface {
             SponsorDialogContent(
                 userLogin = sponsorShip.sponsorEntity.login,
