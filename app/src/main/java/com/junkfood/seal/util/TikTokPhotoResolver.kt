@@ -40,7 +40,7 @@ object TikTokPhotoResolver {
 
     fun resolve(url: String, taskKey: String = url): Result<PlaylistResult> = runCatching {
         val directPhotoMatch = photoUrlPattern.find(url)
-        if (directPhotoMatch == null && !shortUrlPattern.matches(url.substringBefore('?'))) {
+        if (directPhotoMatch == null && !shortUrlPattern.matches(url.substringBefore('#').substringBefore('?'))) {
             throw IOException("This is not a supported TikTok photo or share URL.")
         }
         val requestedUrl =
