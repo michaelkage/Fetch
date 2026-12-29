@@ -137,6 +137,7 @@ object DownloadUtil {
         title: String,
         mediaType: String,
         taskId: String,
+        referer: String = "https://www.tiktok.com/",
         progressCallback: ((Float, Long, String) -> Unit)? = null,
     ): Result<List<String>> =
         withContext(Dispatchers.IO) {
@@ -148,8 +149,14 @@ object DownloadUtil {
                             "User-Agent",
                             "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 Chrome/121.0.0.0 Mobile Safari/537.36",
                         )
-                        .header("Referer", "https://www.tiktok.com/")
-                TikTokPhotoResolver.cookieHeader()?.let { requestBuilder.header("Cookie", it) }
+                        .header("Referer", referer)
+                val cookies =
+                    if (referer.contains("snapchat.com", ignoreCase = true)) {
+                        SnapchatSpotlightResolver.cookieHeader()
+                    } else {
+                        TikTokPhotoResolver.cookieHeader()
+                    }
+                cookies?.let { requestBuilder.header("Cookie", it) }
                 val call = directMediaClient.newCall(requestBuilder.build())
                 directMediaCalls[taskId] = call
 
