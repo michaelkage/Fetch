@@ -13,6 +13,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.ConcurrentHashMap
 import java.io.IOException
 import java.io.File
+import java.io.RandomAccessFile
 import android.webkit.MimeTypeMap
 import androidx.annotation.CheckResult
 import com.junkfood.seal.App
@@ -146,6 +147,19 @@ object DownloadUtil {
     ): Result<List<String>> =
         withContext(Dispatchers.IO) {
             try {
+                val directory =
+                    when (mediaType) {
+                        "audio" -> File(audioDownloadDir)
+                        "image" -> File(videoDownloadDir, "Photos")
+                        else -> File(videoDownloadDir)
+                    }
+                if (!directory.exists() && !directory.mkdirs()) {
+                    throw IOException("Fetch could not create the download folder.")
+                }
+
+                val suffix = taskId.hashCode().toString().replace("-", "")
+                val temporary = File(directory, ".fetch_" + suffix + ".part")
+                var offset = temporary.takeIf { it.isFile }?.length() ?: 0L
                 val requestBuilder =
                     Request.Builder()
                         .url(url)
@@ -154,6 +168,7 @@ object DownloadUtil {
                             "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 Chrome/121.0.0.0 Mobile Safari/537.36",
                         )
                         .header("Referer", referer)
+                if (offset > 0L) requestBuilder.header("Range", "bytes=" + offset + "-")
                 val cookies =
                     if (referer.contains("snapchat.com", ignoreCase = true)) {
                         SnapchatSpotlightResolver.cookieHeader()
@@ -167,19 +182,11 @@ object DownloadUtil {
                 val savedPaths =
                     call.execute().use { response ->
                         if (!response.isSuccessful) {
-                            throw IOException("Media server returned HTTP ${response.code}.")
+                            throw IOException("Media server returned HTTP " + response.code + ".")
                         }
+                        val append = offset > 0L && response.code == 206
+                        if (!append) offset = 0L
                         val body = response.body ?: throw IOException("Media server returned an empty file.")
-                        val directory =
-                            when (mediaType) {
-                                "audio" -> File(audioDownloadDir)
-                                "image" -> File(videoDownloadDir, "Photos")
-                                else -> File(videoDownloadDir)
-                            }
-                        if (!directory.exists() && !directory.mkdirs()) {
-                            throw IOException("Fetch could not create the download folder.")
-                        }
-
                         val urlExtension = MimeTypeMap.getFileExtensionFromUrl(url.substringBefore("?"))
                         val mimeExtension =
                             MimeTypeMap.getSingleton().getExtensionFromMimeType(body.contentType()?.toString())
@@ -203,54 +210,57 @@ object DownloadUtil {
                                         else -> "Photo"
                                     }
                                 }
-                        val suffix = taskId.hashCode().toString().replace("-", "")
-                        val target = File(directory, "${safeTitle}_$suffix.$extension")
-                        val temporary = File(directory, target.name + ".part")
-                        val totalBytes = body.contentLength()
-                        val startedAt = System.nanoTime()
-                        var downloadedBytes = 0L
+                        val target = File(directory, safeTitle + "_" + suffix + "." + extension)
+                        if (target.isFile && target.length() > 0L && offset == 0L) {
+                            return@use listOf(target.absolutePath)
+                        }
 
-                        try {
+                        val responseLength = body.contentLength()
+                        val totalBytes = if (responseLength > 0L) responseLength + offset else -1L
+                        val startedAt = System.nanoTime()
+                        var downloadedBytes = offset
+                        var transferredThisRun = 0L
+                        RandomAccessFile(temporary, "rw").use { output ->
+                            if (append) output.seek(offset) else output.setLength(0L)
                             body.byteStream().use { input ->
-                                temporary.outputStream().buffered().use { output ->
-                                    val buffer = ByteArray(32 * 1024)
-                                    while (true) {
-                                        val count = input.read(buffer)
-                                        if (count < 0) break
-                                        output.write(buffer, 0, count)
-                                        downloadedBytes += count
-                                        val elapsedSeconds =
-                                            ((System.nanoTime() - startedAt) / 1_000_000_000.0)
-                                                .coerceAtLeast(0.001)
-                                        val speed = downloadedBytes / elapsedSeconds
-                                        val percent =
-                                            if (totalBytes > 0) downloadedBytes * 100f / totalBytes
-                                            else -1f
-                                        val speedText =
-                                            if (speed >= 1024 * 1024) {
-                                                String.format(Locale.US, "%.1f MB/s", speed / (1024 * 1024))
-                                            } else {
-                                                String.format(Locale.US, "%.0f KB/s", speed / 1024)
-                                            }
-                                        progressCallback?.invoke(
-                                            percent,
-                                            downloadedBytes,
-                                            if (totalBytes > 0) "${percent.toInt()}% · $speedText"
-                                            else "${downloadedBytes / 1024} KB · $speedText",
-                                        )
-                                    }
+                                val buffer = ByteArray(64 * 1024)
+                                while (true) {
+                                    val count = input.read(buffer)
+                                    if (count < 0) break
+                                    output.write(buffer, 0, count)
+                                    downloadedBytes += count
+                                    transferredThisRun += count
+                                    val elapsedSeconds =
+                                        ((System.nanoTime() - startedAt) / 1_000_000_000.0)
+                                            .coerceAtLeast(0.001)
+                                    val speed = transferredThisRun / elapsedSeconds
+                                    val percent =
+                                        if (totalBytes > 0L) downloadedBytes * 100f / totalBytes
+                                        else -1f
+                                    val speedText =
+                                        if (speed >= 1024 * 1024) {
+                                            String.format(Locale.US, "%.1f MB/s", speed / (1024 * 1024))
+                                        } else {
+                                            String.format(Locale.US, "%.0f KB/s", speed / 1024)
+                                        }
+                                    val progressText =
+                                        if (totalBytes > 0L) percent.toInt().toString() + "% · " + speedText
+                                        else (downloadedBytes / 1024).toString() + " KB · " + speedText
+                                    progressCallback?.invoke(percent, downloadedBytes, progressText)
                                 }
                             }
-                            if (downloadedBytes == 0L) throw IOException("The downloaded file was empty.")
-                            if (target.exists() && !target.delete()) {
-                                throw IOException("Fetch could not replace an existing file.")
-                            }
-                            if (!temporary.renameTo(target)) {
-                                throw IOException("Fetch could not finish saving the downloaded file.")
-                            }
-                        } catch (throwable: Throwable) {
+                            output.fd.sync()
+                        }
+                        if (downloadedBytes == 0L) throw IOException("The downloaded file was empty.")
+                        if (totalBytes > 0L && downloadedBytes != totalBytes) {
+                            throw IOException("The media download was interrupted. Fetch kept the partial file so it can resume.")
+                        }
+                        if (target.exists() && !target.delete()) {
+                            throw IOException("Fetch could not replace an existing file.")
+                        }
+                        if (!temporary.renameTo(target)) {
+                            temporary.copyTo(target, overwrite = true)
                             temporary.delete()
-                            throw throwable
                         }
 
                         FileUtil.scanDownloadDirectoryToMediaLibrary(directory.absolutePath)
