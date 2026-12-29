@@ -179,9 +179,10 @@ fun PlaylistSelectionPage(
                             // Never pass the audio-extraction flag to a photo entry; preserve
                             // audio-only entries and extract video soundtracks when requested.
                             val extractAudio =
-                                when (entry?.mediaKind()) {
-                                    "Photo" -> false
-                                    "Audio" -> true
+                                when {
+                                    entry == null -> it == Audio
+                                    entry.mediaKind() == "Audio" -> true
+                                    entry.mediaKind() == "Photo" && !entry.hasSoundtrack() -> false
                                     else -> it == Audio
                                 }
                             item.copy(
