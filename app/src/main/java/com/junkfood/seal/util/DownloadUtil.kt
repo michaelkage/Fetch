@@ -6,6 +6,14 @@ import android.media.MediaCodecList
 import android.os.Build
 import android.util.Log
 import android.webkit.CookieManager
+import okhttp3.Request
+import okhttp3.OkHttpClient
+import okhttp3.Call
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.ConcurrentHashMap
+import java.io.IOException
+import java.io.File
+import android.webkit.MimeTypeMap
 import androidx.annotation.CheckResult
 import com.junkfood.seal.App
 import com.junkfood.seal.App.Companion.audioDownloadDir
@@ -62,6 +70,9 @@ object DownloadUtil {
     private const val TAG = "DownloadUtil"
 
     private val extractorUpdateMutex = Mutex()
+    private val directMediaCalls = ConcurrentHashMap<String, Call>()
+    private val directMediaClient =
+        OkHttpClient.Builder().callTimeout(30, TimeUnit.MINUTES).build()
 
     @Volatile private var lastExtractorUpdateAttemptAt = 0L
 
@@ -116,6 +127,123 @@ object DownloadUtil {
             else -> context.getString(R.string.download_error_recovery)
         }
     }
+
+    fun cancelDirectMedia(taskId: String) {
+        directMediaCalls.remove(taskId)?.cancel()
+    }
+
+    suspend fun downloadDirectMedia(
+        url: String,
+        title: String,
+        mediaType: String,
+        taskId: String,
+        progressCallback: ((Float, Long, String) -> Unit)? = null,
+    ): Result<List<String>> =
+        withContext(Dispatchers.IO) {
+            try {
+                val request =
+                    Request.Builder()
+                        .url(url)
+                        .header(
+                            "User-Agent",
+                            "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 Chrome/121.0.0.0 Mobile Safari/537.36",
+                        )
+                        .header("Referer", "https://www.tiktok.com/")
+                        .build()
+                val call = directMediaClient.newCall(request)
+                directMediaCalls[taskId] = call
+
+                val savedPaths =
+                    call.execute().use { response ->
+                        if (!response.isSuccessful) {
+                            throw IOException("Media server returned HTTP ${response.code}.")
+                        }
+                        val body = response.body ?: throw IOException("Media server returned an empty file.")
+                        val directory =
+                            if (mediaType == "audio") {
+                                File(audioDownloadDir)
+                            } else {
+                                File(videoDownloadDir, "Photos")
+                            }
+                        if (!directory.exists() && !directory.mkdirs()) {
+                            throw IOException("Fetch could not create the download folder.")
+                        }
+
+                        val urlExtension = MimeTypeMap.getFileExtensionFromUrl(url.substringBefore("?"))
+                        val mimeExtension =
+                            MimeTypeMap.getSingleton().getExtensionFromMimeType(body.contentType()?.toString())
+                        val extension =
+                            (urlExtension.ifBlank { mimeExtension.orEmpty() })
+                                .lowercase(Locale.ROOT)
+                                .takeIf { it.matches(Regex("[a-z0-9]{2,5}")) }
+                                ?: if (mediaType == "audio") "m4a" else "jpg"
+                        val safeTitle =
+                            title.replace(Regex("[^A-Za-z0-9._ -]"), "_")
+                                .trim()
+                                .take(72)
+                                .ifBlank { if (mediaType == "audio") "TikTok_audio" else "TikTok_photo" }
+                        val suffix = taskId.hashCode().toString().replace("-", "")
+                        val target = File(directory, "${safeTitle}_$suffix.$extension")
+                        val temporary = File(directory, target.name + ".part")
+                        val totalBytes = body.contentLength()
+                        val startedAt = System.nanoTime()
+                        var downloadedBytes = 0L
+
+                        try {
+                            body.byteStream().use { input ->
+                                temporary.outputStream().buffered().use { output ->
+                                    val buffer = ByteArray(32 * 1024)
+                                    while (true) {
+                                        val count = input.read(buffer)
+                                        if (count < 0) break
+                                        output.write(buffer, 0, count)
+                                        downloadedBytes += count
+                                        val elapsedSeconds =
+                                            ((System.nanoTime() - startedAt) / 1_000_000_000.0)
+                                                .coerceAtLeast(0.001)
+                                        val speed = downloadedBytes / elapsedSeconds
+                                        val percent =
+                                            if (totalBytes > 0) downloadedBytes * 100f / totalBytes
+                                            else -1f
+                                        val speedText =
+                                            if (speed >= 1024 * 1024) {
+                                                String.format(Locale.US, "%.1f MB/s", speed / (1024 * 1024))
+                                            } else {
+                                                String.format(Locale.US, "%.0f KB/s", speed / 1024)
+                                            }
+                                        progressCallback?.invoke(
+                                            percent,
+                                            downloadedBytes,
+                                            if (totalBytes > 0) "${percent.toInt()}% · $speedText"
+                                            else "${downloadedBytes / 1024} KB · $speedText",
+                                        )
+                                    }
+                                }
+                            }
+                            if (downloadedBytes == 0L) throw IOException("The downloaded file was empty.")
+                            if (target.exists() && !target.delete()) {
+                                throw IOException("Fetch could not replace an existing file.")
+                            }
+                            if (!temporary.renameTo(target)) {
+                                throw IOException("Fetch could not finish saving the downloaded file.")
+                            }
+                        } catch (throwable: Throwable) {
+                            temporary.delete()
+                            throw throwable
+                        }
+
+                        FileUtil.scanDownloadDirectoryToMediaLibrary(directory.absolutePath)
+                        listOf(target.absolutePath)
+                    }
+                Result.success(savedPaths)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (throwable: Throwable) {
+                Result.failure(throwable)
+            } finally {
+                directMediaCalls.remove(taskId)
+            }
+        }
 
     private fun Throwable.isLikelyExtractorFailure(): Boolean {
         val message = generateSequence(this) { it.cause }
