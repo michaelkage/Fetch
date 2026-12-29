@@ -50,6 +50,10 @@ class PlaylistEntryTest {
             PlaylistEntry(videoCodec = "avc1", audioCodec = "none")
         assertEquals(false, silentVideo.hasSoundtrack())
         assertEquals("Video", silentVideo.mediaLabel())
+
+        val photoWithAudio =
+            PlaylistEntry(mediaType = "image", audioCodec = "aac")
+        assertEquals("Photo · soundtrack", photoWithAudio.mediaLabel())
     }
 
     @Test
