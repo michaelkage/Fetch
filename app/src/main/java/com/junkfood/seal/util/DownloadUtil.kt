@@ -209,10 +209,15 @@ object DownloadUtil {
                 // partials isolated by task and source URL across process restarts.
                 val identity =
                     MessageDigest.getInstance("SHA-256")
-                        .digest("$taskId\n$url".toByteArray())
+                        .digest(url.substringBefore("?").substringBefore("#").toByteArray())
                         .take(12)
                         .joinToString("") { "%02x".format(it) }
                 val temporary = File(directory, ".fetch_$identity.part")
+                val legacySuffix = taskId.hashCode().toString().replace("-", "")
+                val legacyPartial = File(directory, ".fetch_$legacySuffix.part")
+                if (!temporary.exists() && legacyPartial.isFile) {
+                    legacyPartial.renameTo(temporary)
+                }
                 val urlExtension = MimeTypeMap.getFileExtensionFromUrl(url.substringBefore("?"))
                 val fallbackExtension =
                     when (mediaType) {
@@ -236,9 +241,12 @@ object DownloadUtil {
                             }
                         }
                 val target = File(directory, safeTitle + "_" + identity + "." + extension)
-                if (target.isFile && target.length() > 0L) {
+                val legacyTarget = File(directory, safeTitle + "_" + legacySuffix + "." + extension)
+                val completedTarget = listOf(target, legacyTarget).firstOrNull { it.isFile && it.length() > 0L }
+                if (completedTarget != null) {
                     temporary.delete()
-                    return@withContext Result.success(listOf(target.absolutePath))
+                    legacyPartial.delete()
+                    return@withContext Result.success(listOf(completedTarget.absolutePath))
                 }
 
                 val cookies =
