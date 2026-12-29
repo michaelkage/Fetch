@@ -54,14 +54,14 @@ import com.junkfood.seal.util.AUTO_UPDATE
 import com.junkfood.seal.util.PreferenceUtil
 import com.junkfood.seal.util.ToastUtil
 
-private const val releaseURL = "https://github.com/JunkFood02/Seal/releases"
-private const val repoUrl = "https://github.com/JunkFood02/Seal"
-const val weblate = "https://hosted.weblate.org/engage/seal/"
+private const val releaseURL = "https://github.com/michaelkage/Fetch/releases"
+private const val repoUrl = "https://github.com/michaelkage/Fetch"
+const val weblate = "https://github.com/michaelkage/Fetch"
 const val YtdlpRepository = "https://github.com/yt-dlp/yt-dlp"
-private const val githubIssueUrl = "https://github.com/JunkFood02/Seal/issues"
-private const val telegramChannelUrl = "https://t.me/seal_app"
-private const val matrixSpaceUrl = "https://matrix.to/#/#seal-space:matrix.org"
-private const val githubSponsor = "https://github.com/sponsors/JunkFood02"
+private const val githubIssueUrl = "https://github.com/michaelkage/Fetch/issues"
+private const val telegramChannelUrl = "https://github.com/michaelkage/Fetch"
+private const val matrixSpaceUrl = "https://github.com/michaelkage/Fetch"
+private const val githubSponsor = "https://github.com/michaelkage/Fetch"
 private const val TAG = "AboutPage"
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -147,24 +147,6 @@ fun AboutPage(
                 }
                 item {
                     PreferenceItem(
-                        title = stringResource(R.string.telegram_channel),
-                        description = telegramChannelUrl,
-                        icon = painterResource(id = R.drawable.icons8_telegram_app),
-                    ) {
-                        openUrl(telegramChannelUrl)
-                    }
-                }
-                item {
-                    PreferenceItem(
-                        title = stringResource(R.string.matrix_space),
-                        description = matrixSpaceUrl,
-                        icon = painterResource(id = R.drawable.icons8_matrix),
-                    ) {
-                        openUrl(matrixSpaceUrl)
-                    }
-                }
-                item {
-                    PreferenceItem(
                         title = stringResource(id = R.string.credits),
                         description = stringResource(id = R.string.credits_desc),
                         icon = Icons.Outlined.AutoAwesome,
@@ -223,7 +205,7 @@ fun AutoUpdateUnavailableDialog(onDismissRequest: () -> Unit = {}) {
         val startIndex = text.indexOf(hyperLinkText)
         val endIndex = startIndex + hyperLinkText.length
         addUrlAnnotation(
-            UrlAnnotation("https://github.com/JunkFood02/Seal/releases/latest"),
+            UrlAnnotation("https://github.com/michaelkage/Fetch/releases/latest"),
             start = startIndex,
             end = endIndex,
         )
