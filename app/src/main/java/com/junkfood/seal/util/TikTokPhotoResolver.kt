@@ -28,9 +28,15 @@ object TikTokPhotoResolver {
             .followSslRedirects(true)
             .build()
 
-    private val photoUrlPattern = Regex("""https?://(?:www\.)?tiktok\.com/@[^/]+/photo/(\d+)""")
+    private val photoUrlPattern =
+        Regex("""https?://(?:www\.)?(?:m\.)?tiktok\.com/@[^/]+/photo/(\d+)""", RegexOption.IGNORE_CASE)
+    private val shortUrlPattern =
+        Regex("""https?://(?:(?:vm|vt)\.tiktok\.com/[A-Za-z0-9]+/?|(?:www\.)?tiktok\.com/t/[A-Za-z0-9]+/?)""", RegexOption.IGNORE_CASE)
+    private val redirectedPostPattern =
+        Regex("""/@[^/]+/(?:photo|video)/(\d+)""", RegexOption.IGNORE_CASE)
 
-    fun canHandle(url: String): Boolean = photoUrlPattern.containsMatchIn(url)
+    fun canHandle(url: String): Boolean =
+        photoUrlPattern.containsMatchIn(url) || shortUrlPattern.matches(url.substringBefore('?'))
 
     fun resolve(url: String, taskKey: String = url): Result<PlaylistResult> = runCatching {
         val directPhotoMatch = photoUrlPattern.find(url)
