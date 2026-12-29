@@ -5,6 +5,8 @@ import com.junkfood.seal.App.Companion.context
 import com.junkfood.seal.util.FileUtil.getCookiesFile
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.ConcurrentHashMap
+import okhttp3.Call
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
@@ -15,6 +17,7 @@ import org.json.JSONObject
  * yt-dlp remains the fallback when Snapchat changes the page's Next.js payload.
  */
 object SnapchatSpotlightResolver {
+    private val activeCalls = ConcurrentHashMap<String, Call>()
     private val client =
         OkHttpClient.Builder()
             .callTimeout(25, TimeUnit.SECONDS)
@@ -30,7 +33,7 @@ object SnapchatSpotlightResolver {
 
     fun canHandle(url: String): Boolean = supportedUrl.containsMatchIn(url)
 
-    fun resolve(url: String): Result<PlaylistResult> = runCatching {
+    fun resolve(url: String, taskKey: String = url): Result<PlaylistResult> = runCatching {
         if (!canHandle(url)) throw IOException("This is not a public Snapchat Spotlight or shared Snap URL.")
 
         val requestBuilder =
@@ -43,12 +46,18 @@ object SnapchatSpotlightResolver {
 
         cookieHeader()?.let { requestBuilder.header("Cookie", it) }
 
+        val call = client.newCall(requestBuilder.build())
+        activeCalls[taskKey] = call
         val responseHtml =
-            client.newCall(requestBuilder.build()).execute().use { response ->
-                if (!response.isSuccessful) {
-                    throw IOException("Snapchat returned HTTP ${response.code}. The Spotlight may be unavailable or require a session.")
+            try {
+                call.execute().use { response ->
+                    if (!response.isSuccessful) {
+                        throw IOException("Snapchat returned HTTP ${response.code}. The Spotlight may be unavailable or require a session.")
+                    }
+                    response.body?.string() ?: throw IOException("Snapchat returned an empty page.")
                 }
-                response.body?.string() ?: throw IOException("Snapchat returned an empty page.")
+            } finally {
+                activeCalls.remove(taskKey)
             }
 
         val jsonCandidates = extractJsonScripts(responseHtml)
@@ -136,6 +145,10 @@ object SnapchatSpotlightResolver {
             }
         }
         return null
+    }
+
+    fun cancel(taskKey: String) {
+        activeCalls.remove(taskKey)?.cancel()
     }
 
     fun cookieHeader(): String? {
