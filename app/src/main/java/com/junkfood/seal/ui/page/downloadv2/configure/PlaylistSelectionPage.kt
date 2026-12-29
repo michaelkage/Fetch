@@ -254,11 +254,16 @@ fun PlaylistSelectionPageImpl(
                 title = {
                     Text(
                         text =
-                            if (selectedItems.isEmpty())
-                                stringResource(id = R.string.download_playlist)
-                            else
+                            if (selectedItems.isEmpty()) {
+                                if (result.extractorKey == "TikTokPhotoResolver") {
+                                    stringResource(id = R.string.tiktok_photo_selection_title)
+                                } else {
+                                    stringResource(id = R.string.download_playlist)
+                                }
+                            } else {
                                 stringResource(id = R.string.selected_item_count)
-                                    .format(selectedItems.size),
+                                    .format(selectedItems.size)
+                            },
                         style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
                     )
                 },
