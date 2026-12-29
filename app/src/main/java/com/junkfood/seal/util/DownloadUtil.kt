@@ -114,7 +114,7 @@ object DownloadUtil {
             .lowercase(Locale.ROOT)
 
         return when {
-            listOf("login", "sign in", "authentication", "cookies", "private video", "private post")
+            listOf("login", "sign in", "authentication", "cookies", "private video", "private post", "http 403", "forbidden")
                 .any(message::contains) -> context.getString(R.string.download_error_login)
             listOf("geo-restricted", "not available in your country", "country")
                 .any(message::contains) -> context.getString(R.string.download_error_region)
@@ -141,7 +141,7 @@ object DownloadUtil {
     ): Result<List<String>> =
         withContext(Dispatchers.IO) {
             try {
-                val request =
+                val requestBuilder =
                     Request.Builder()
                         .url(url)
                         .header(
@@ -149,8 +149,8 @@ object DownloadUtil {
                             "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 Chrome/121.0.0.0 Mobile Safari/537.36",
                         )
                         .header("Referer", "https://www.tiktok.com/")
-                        .build()
-                val call = directMediaClient.newCall(request)
+                TikTokPhotoResolver.cookieHeader()?.let { requestBuilder.header("Cookie", it) }
+                val call = directMediaClient.newCall(requestBuilder.build())
                 directMediaCalls[taskId] = call
 
                 val savedPaths =
