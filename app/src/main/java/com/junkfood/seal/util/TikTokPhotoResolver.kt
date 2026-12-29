@@ -23,7 +23,7 @@ object TikTokPhotoResolver {
             .followSslRedirects(true)
             .build()
 
-    private val photoUrlPattern = Regex("""https?://(?:www\\.)?tiktok\\.com/@[^/]+/photo/(\\d+)""")
+    private val photoUrlPattern = Regex("""https?://(?:www\.)?tiktok\.com/@[^/]+/photo/(\d+)""")
 
     fun canHandle(url: String): Boolean = photoUrlPattern.containsMatchIn(url)
 
