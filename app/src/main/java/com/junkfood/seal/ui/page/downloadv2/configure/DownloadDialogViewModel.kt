@@ -122,8 +122,19 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
             viewModelScope.launch(Dispatchers.IO) {
                 val extractionResult: Result<YoutubeDLInfo> =
                     when {
-                        TikTokPhotoResolver.canHandle(url) ->
-                            TikTokPhotoResolver.resolve(url).map { it as YoutubeDLInfo }
+                        TikTokPhotoResolver.canHandle(url) -> {
+                            val photoResult = TikTokPhotoResolver.resolve(url)
+                            if (photoResult.isSuccess) {
+                                photoResult.map { it as YoutubeDLInfo }
+                            } else {
+                                DownloadUtil.withExtractorRecovery {
+                                    DownloadUtil.getPlaylistOrVideoInfo(
+                                        playlistURL = url,
+                                        downloadPreferences = preferences,
+                                    )
+                                }
+                            }
+                        }
                         SnapchatSpotlightResolver.canHandle(url) -> {
                             val snapchatResult = SnapchatSpotlightResolver.resolve(url)
                             if (snapchatResult.isSuccess) {
