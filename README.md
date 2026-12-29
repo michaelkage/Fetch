@@ -16,7 +16,7 @@ Fetch is an Android media downloader built around **yt-dlp** and the youtubedl-a
 
 ## Platform coverage
 
-Fetch does not maintain a short, hardcoded list of allowed domains. It hands normal URLs to yt-dlp, which selects an extractor from its supported-site catalogue or tries its generic web extractor.
+Fetch does not maintain a short, hardcoded allow-list. A small platform router recognizes common social hosts so the app can apply the right extra handling, while normal media URLs—including unknown hosts—still go to yt-dlp's supported-site catalogue or generic web extractor.
 
 Known upstream extractors include YouTube, TikTok, Instagram, Facebook, Pinterest and Snapchat Spotlight. Snapchat Spotlight has had recent upstream extraction regressions, so Fetch includes a native fallback for public Spotlight and shared Snap links. Snapchat Stories, private Snaps, private accounts and friends-only content are not supported. No extractor can guarantee access to content that is DRM-protected, login-gated, region-restricted, expired or otherwise inaccessible to the account/device.
 
@@ -33,7 +33,7 @@ If TikTok changes the page data format, blocks the request, or requires a sessio
 The project is an Android/Kotlin application using Jetpack Compose.
 
 ```bash
-./gradlew buildGenericRelease
+./gradlew testGenericReleaseUnitTest buildGenericRelease
 ```
 
 The GitHub Actions Android workflow can also build release APK artifacts. A published GitHub Release is required before the in-app release updater can discover a new Fetch version.
