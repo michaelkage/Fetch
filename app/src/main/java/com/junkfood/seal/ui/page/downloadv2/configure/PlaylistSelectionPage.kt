@@ -294,7 +294,7 @@ fun PlaylistSelectionPageImpl(
                                 TaskFactory.createWithPlaylistResult(
                                     playlistUrl =
                                         result.originalUrl ?: result.webpageUrl.toString(),
-                                    indexList = selectedItems,
+                                    indexList = selectedItems.sorted(),
                                     playlistResult = result,
                                     preferences = DownloadUtil.DownloadPreferences.EMPTY,
                                 )
@@ -382,13 +382,14 @@ fun PlaylistSelectionPageImpl(
                     ) {
                         PlaylistItem(
                             modifier = Modifier.padding(horizontal = 12.dp),
-                            imageModel = entry.thumbnails?.lastOrNull()?.url ?: "",
+                            imageModel = entry.thumbnailUrl(),
                             title = entry.title ?: index.toString(),
                             author =
                                 entry.channel
                                     ?: entry.uploader
                                     ?: result.channel
                                     ?: result.uploader,
+                            mediaKind = entry.mediaKind(),
                             selected = selectedItems.contains(index),
                             onClick = {
                                 if (selectedItems.contains(index)) selectedItems.remove(index)
