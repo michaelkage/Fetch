@@ -77,7 +77,7 @@ object TikTokPhotoResolver {
                     type = "image",
                     id = "${postId}_${index + 1}",
                     url = imageUrl,
-                    title = "Photo ${index + 1}",
+                    title = "${title.take(48)} — Photo ${index + 1}",
                     uploader = uploader,
                     thumbnails = listOf(Thumbnail(url = imageUrl)),
                 )
