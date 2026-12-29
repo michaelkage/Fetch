@@ -194,7 +194,22 @@ data class PlaylistEntry(
     val channel: String? = null,
     val thumbnail: String? = null,
     val thumbnails: List<Thumbnail>? = emptyList(),
-)
+    @SerialName("media_type") val mediaType: String? = null,
+    val ext: String? = null,
+) {
+    fun mediaKind(): String =
+        when {
+            mediaType.equals("image", ignoreCase = true) || type.equals("image", ignoreCase = true) -> "Photo"
+            mediaType.equals("audio", ignoreCase = true) || type.equals("audio", ignoreCase = true) -> "Audio"
+            duration != null && duration > 0 -> "Video"
+            ext in setOf("jpg", "jpeg", "png", "webp", "gif", "avif") -> "Photo"
+            else -> "Media"
+        }
+
+    fun thumbnailUrl(): String =
+        thumbnails?.asReversed()?.firstNotNullOfOrNull { it.url.takeIf(String::isNotBlank) }
+            ?: thumbnail.orEmpty()
+}
 
 @Serializable
 data class SubtitleFormat(
