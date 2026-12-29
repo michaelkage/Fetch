@@ -88,8 +88,7 @@ object UpdateUtil {
             releaseList
                 .asSequence()
                 .filterNot { it.draft == true }
-                .filter { !stable || it.preRelease != true }
-                .filter { it.versionLabel.toVersion() !is Version.Stable || stable }
+                .filter { !stable || (it.preRelease != true && it.versionLabel.toVersion() is Version.Stable) }
                 .maxByOrNull { it.versionLabel.toVersion() }
                 ?: throw IOException("No compatible Fetch release is available.")
         }
