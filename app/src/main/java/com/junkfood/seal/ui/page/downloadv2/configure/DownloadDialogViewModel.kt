@@ -286,7 +286,7 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
             withContext(Dispatchers.Main) {
                 when (val info = result.getOrNull()) {
                     is VideoInfo -> {
-                        val task = Task(url = info.originalUrl.toString(), preferences = preferences)
+                        val task = Task(url = info.originalUrl ?: info.webpageUrl ?: url, preferences = preferences)
                         val state =
                             Task.State(
                                 downloadState = Task.DownloadState.ReadyWithInfo,
