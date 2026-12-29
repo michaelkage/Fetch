@@ -8,9 +8,9 @@ Fetch is an Android media downloader built around **yt-dlp** and the youtubedl-a
 - Uses yt-dlp for YouTube, TikTok, Instagram, Facebook, Pinterest and its wider supported-site catalogue. Public Snapchat Spotlight and shared `/t/` links also have a native page-data fallback, with yt-dlp as a fallback when Snapchat changes its page format. Site support can change when services change their pages.
 - Detects TikTok photo-mode links (`/@user/photo/<id>`), resolves the ordered photos and available background soundtrack, and opens a selectable list. Selected photos are saved in a `Photos` folder under the configured video directory; soundtrack audio is saved in the configured audio directory.
 - Expands TikTok `vm.tiktok.com`, `vt.tiktok.com` and `/t/` share links before checking whether the destination is a photo carousel.
-- Inspects Instagram, Facebook and Pinterest links through the playlist-aware path, exposing multi-item posts in the selection screen and queueing detected entries individually in preset mode. Single-video results reuse their fetched metadata; failed inspection falls back to the normal queue.
+- Inspects Instagram, Facebook and Pinterest links through the playlist-aware path, exposing multi-item posts in the selection screen and queueing detected entries individually in preset mode. Collection rows use the best available thumbnail, identify photos/audio/video when extractor metadata provides enough information, and preserve the source order regardless of selection tap order. Single-video results reuse their fetched metadata; failed inspection falls back to the normal queue.
 - Supports format selection, audio extraction, playlists, subtitles, metadata, thumbnails, SponsorBlock, aria2c and concurrent fragments where the source supports them.
-- Retries transient file/fragment requests and performs one automatic yt-dlp refresh plus one retry when an error looks like an outdated extractor.
+- Keeps yt-dlp partial downloads resumable, retries transient file and fragment failures, and uses exact download-archive entries to avoid duplicate downloads when archive tracking is enabled. It performs one automatic yt-dlp refresh plus one retry when an error looks like an outdated extractor.
 - Shows download progress, speed, thumbnails, queue state and cancellation controls. Notifications remain available while Fetch downloads in the background.
 - Keeps a download queue and restores unfinished tasks after process recreation.
 
@@ -45,7 +45,7 @@ Configure these repository Actions secrets before creating a release tag:
 - `KEY_STORE_PASSWORD`: Keystore password.
 - `KEY_PASSWORD`: Key password.
 
-Keep the same keystore for every release. Changing signing keys prevents Android from installing an update over an existing Fetch installation. The in-app updater reads the latest published GitHub Release, so tag-based publishing is required for update delivery.
+Keep the same keystore for every release. Changing signing keys prevents Android from installing an update over an existing Fetch installation. The in-app updater reads the latest published GitHub Release, selects a matching ABI APK with a universal fallback, resumes interrupted APK downloads when the server supports HTTP Range requests, and checks package ID, version and signing certificate before opening Android's installer. Tag-based publishing is required for update delivery.
 
 ## Engine references
 
