@@ -196,30 +196,45 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
 
     private fun fetchFormat(action: Action.FetchFormats) {
         val (url, audioOnly, preferences) = action
+        val taskKey = "FetchFormat_$url"
 
         val job =
             viewModelScope.launch(Dispatchers.IO) {
-                DownloadUtil.fetchVideoInfoFromUrl(
-                        url = url,
-                        preferences = preferences.copy(extractAudio = audioOnly),
-                        taskKey = "FetchFormat_$url",
+                DownloadUtil.withExtractorRecovery {
+                    DownloadUtil.getPlaylistOrVideoInfo(
+                        playlistURL = url,
+                        downloadPreferences = preferences.copy(extractAudio = audioOnly),
+                        taskKey = taskKey,
                     )
+                }
                     .onSuccess { info ->
                         withContext(Dispatchers.Main) {
-                            mSelectionStateFlow.update {
-                                SelectionState.FormatSelection(info = info)
+                            when (info) {
+                                is PlaylistResult -> {
+                                    mSelectionStateFlow.update {
+                                        SelectionState.PlaylistSelection(result = info)
+                                    }
+                                }
+
+                                is VideoInfo -> {
+                                    mSelectionStateFlow.update {
+                                        SelectionState.FormatSelection(info = info)
+                                    }
+                                }
                             }
                             hideDialog()
                         }
                     }
-                    .onFailure { th ->
-                        withContext(Dispatchers.Main) {
-                            mSheetStateFlow.update { SheetState.Error(action, throwable = th) }
+                    .onFailure { throwable ->
+                        if (currentCoroutineContext().isActive) {
+                            withContext(Dispatchers.Main) {
+                                mSheetStateFlow.update { SheetState.Error(action, throwable = throwable) }
+                            }
                         }
                     }
             }
 
-        mSheetStateFlow.update { SheetState.Loading(taskKey = "FetchFormat_$url", job = job) }
+        mSheetStateFlow.update { SheetState.Loading(taskKey = taskKey, job = job) }
     }
 
     private fun downloadWithPreset(
