@@ -11,7 +11,6 @@ import coil.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -312,12 +311,9 @@ private fun ActiveDownloadBar(
     onTaskClick: (Task) -> Unit,
 ) {
     val activeEntry =
-        taskDownloadStateMap.entries.firstOrNull { (_, state) ->
-            when (state.downloadState) {
-                is FetchingInfo, is Running, ReadyWithInfo -> true
-                else -> false
-            }
-        }
+        taskDownloadStateMap.entries.firstOrNull { (_, state) -> state.downloadState is Running }
+            ?: taskDownloadStateMap.entries.firstOrNull { (_, state) -> state.downloadState is FetchingInfo }
+            ?: taskDownloadStateMap.entries.firstOrNull { (_, state) -> state.downloadState == ReadyWithInfo }
 
     if (activeEntry != null) {
         val (task, state) = activeEntry
