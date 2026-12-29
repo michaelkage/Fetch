@@ -1,6 +1,7 @@
 package com.junkfood.seal.util
 
 import android.webkit.CookieManager
+import com.junkfood.seal.App.Companion.context
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
@@ -116,7 +117,7 @@ object TikTokPhotoResolver {
     }
 
     fun cookieHeader(): String? {
-        val cookieFile = runCatching { getCookiesFile() }.getOrNull()
+        val cookieFile = runCatching { context.getCookiesFile() }.getOrNull()
         val fromFile =
             cookieFile
                 ?.takeIf { it.isFile }
@@ -124,7 +125,7 @@ object TikTokPhotoResolver {
                 ?.asSequence()
                 ?.filterNot { it.isBlank() || it.startsWith("#") }
                 ?.mapNotNull { line ->
-                    val fields = line.split('\\t')
+                    val fields = line.split('\t')
                     if (fields.size < 7 || !fields[0].contains("tiktok.com", ignoreCase = true)) {
                         null
                     } else {
