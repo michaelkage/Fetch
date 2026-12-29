@@ -7,6 +7,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
+import com.junkfood.seal.util.FileUtil.getCookiesFile
 
 /**
  * Native resolver for TikTok photo-mode posts.
@@ -41,9 +42,7 @@ object TikTokPhotoResolver {
                 .header("Accept-Language", "en-US,en;q=0.9")
                 .header("Referer", "https://www.tiktok.com/")
 
-        CookieManager.getInstance().getCookie("https://www.tiktok.com")
-            ?.takeIf { it.isNotBlank() }
-            ?.let { requestBuilder.header("Cookie", it) }
+        cookieHeader()?.let { requestBuilder.header("Cookie", it) }
 
         val html =
             client.newCall(requestBuilder.build()).execute().use { response ->
@@ -114,6 +113,34 @@ object TikTokPhotoResolver {
             originalUrl = url,
             extractorKey = EXTRACTOR_KEY,
         )
+    }
+
+    fun cookieHeader(): String? {
+        val cookieFile = runCatching { getCookiesFile() }.getOrNull()
+        val fromFile =
+            cookieFile
+                ?.takeIf { it.isFile }
+                ?.readLines()
+                ?.asSequence()
+                ?.filterNot { it.isBlank() || it.startsWith("#") }
+                ?.mapNotNull { line ->
+                    val fields = line.split('\\t')
+                    if (fields.size < 7 || !fields[0].contains("tiktok.com", ignoreCase = true)) {
+                        null
+                    } else {
+                        val expiresAt = fields[4].toLongOrNull() ?: 0L
+                        if (expiresAt > 0L && expiresAt < System.currentTimeMillis() / 1000L) {
+                            null
+                        } else {
+                            "${fields[5]}=${fields[6]}"
+                        }
+                    }
+                }
+                ?.toList()
+                ?.takeIf { it.isNotEmpty() }
+                ?.joinToString("; ")
+        return fromFile?.takeIf { it.isNotBlank() }
+            ?: CookieManager.getInstance().getCookie("https://www.tiktok.com")?.takeIf { it.isNotBlank() }
     }
 
     private fun extractHydrationJson(html: String): String? {
