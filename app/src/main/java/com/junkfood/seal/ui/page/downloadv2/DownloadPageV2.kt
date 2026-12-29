@@ -6,6 +6,12 @@ import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.animateTo
 import androidx.compose.animation.rememberSplineBasedDecay
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.weight
+import coil.compose.AsyncImage
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -301,7 +307,10 @@ fun DownloadPageV2(
 }
 
 @Composable
-private fun ActiveDownloadBar(taskDownloadStateMap: SnapshotStateMap<Task, Task.State>) {
+private fun ActiveDownloadBar(
+    taskDownloadStateMap: SnapshotStateMap<Task, Task.State>,
+    onTaskClick: (Task) -> Unit,
+) {
     val activeEntry =
         taskDownloadStateMap.entries.firstOrNull { (_, state) ->
             when (state.downloadState) {
@@ -324,37 +333,57 @@ private fun ActiveDownloadBar(taskDownloadStateMap: SnapshotStateMap<Task, Task.
             }
 
         Card(
+            onClick = { onTaskClick(task) },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = state.viewState.title.ifBlank { task.url },
-                    style = MaterialTheme.typography.titleSmall,
-                    maxLines = 1,
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                state.viewState.thumbnailUrl?.takeIf { it.isNotBlank() }?.let { thumbnail ->
+                    AsyncImage(
+                        model = thumbnail,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(52.dp).clip(RoundedCornerShape(8.dp)),
+                    )
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Text(statusText, style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                    if (runningState != null && runningState.progress >= 0f) {
+                    Text(
+                        text = state.viewState.title.ifBlank { task.url },
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 1,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Text(
-                            text = "${(runningState.progress * 100).toInt()}%",
+                            statusText,
+                            modifier = Modifier.weight(1f),
                             style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                        )
+                        if (runningState != null && runningState.progress >= 0f) {
+                            Text(
+                                text = "${(runningState.progress * 100).toInt()}%",
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                        }
+                    }
+                    if (runningState == null || runningState.progress < 0f) {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    } else {
+                        LinearProgressIndicator(
+                            progress = { runningState.progress.coerceIn(0f, 1f) },
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
-                }
-                if (runningState == null || runningState.progress < 0f) {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                } else {
-                    LinearProgressIndicator(
-                        progress = { runningState.progress.coerceIn(0f, 1f) },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
                 }
             }
         }
@@ -391,6 +420,7 @@ fun DownloadPageImplV2(
         }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val lazyListState = rememberLazyGridState()
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     var selectedTask by remember { mutableStateOf<Task?>(null) }
@@ -415,9 +445,20 @@ fun DownloadPageImplV2(
         modifier = modifier.fillMaxSize().statusBarsPadding(),
         containerColor = MaterialTheme.colorScheme.surface,
         floatingActionButton = { FABs(modifier = Modifier, downloadCallback = downloadCallback) },
-        bottomBar = { ActiveDownloadBar(taskDownloadStateMap) },
+        bottomBar = {
+            ActiveDownloadBar(taskDownloadStateMap) { activeTask ->
+                activeFilter = Filter.All
+                scope.launch {
+                    delay(80)
+                    val targetIndex =
+                        taskDownloadStateMap.entries
+                            .sortedBy { (_, state) -> state.downloadState }
+                            .indexOfFirst { (task, _) -> task.id == activeTask.id }
+                    if (targetIndex >= 0) lazyListState.animateScrollToItem(targetIndex + 1)
+                }
+            }
+        },
     ) { windowInsetsPadding ->
-        val lazyListState = rememberLazyGridState()
         val windowWidthSizeClass = LocalWindowWidthState.current
         val spacerHeight =
             with(LocalDensity.current) {
