@@ -103,7 +103,7 @@ object TaskFactory {
                         thumbnailUrl = (entry.thumbnails?.lastOrNull()?.url) ?: "",
                     )
                 val task =
-                    if (playlistResult.extractorKey == "TikTokPhotoResolver") {
+                    if (playlistResult.extractorKey in setOf("TikTokPhotoResolver", "SnapchatSpotlightResolver")) {
                         Task(
                             url = entry.url ?: "",
                             type =
