@@ -961,11 +961,13 @@ object DownloadUtil {
             request
                 .apply {
                     addOption("--no-mtime")
-                    addOption("--retries", "3")
+                    // Keep partial media and fragments when a transfer is interrupted.
+                    addOption("--continue")
+                    addOption("--retries", "5")
                     addOption("--extractor-retries", "3")
-                    addOption("--fragment-retries", "10")
-                    addOption("--file-access-retries", "3")
-                    addOption("--socket-timeout", "15")
+                    addOption("--fragment-retries", "20")
+                    addOption("--file-access-retries", "5")
+                    addOption("--socket-timeout", "20")
                     //                addOption("-v")
                     if (cookies) {
                         enableCookies(userAgentString)
@@ -984,8 +986,12 @@ object DownloadUtil {
                     }
                     if (useDownloadArchive) {
                         val archiveFile = context.getArchiveFile()
-                        val archiveFileContent = archiveFile.readText()
-                        if (archiveFileContent.contains("${videoInfo.extractor} ${videoInfo.id}")) {
+                        val archiveEntry = "${videoInfo.extractor} ${videoInfo.id}"
+                        val alreadyDownloaded =
+                            archiveFile.takeIf { it.isFile }
+                                ?.useLines { lines -> lines.any { it.trim() == archiveEntry } }
+                                ?: false
+                        if (alreadyDownloaded) {
                             return Result.failure(
                                 YoutubeDLException(
                                     context.getString(R.string.download_archive_error)
