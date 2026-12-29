@@ -7,6 +7,7 @@ import com.junkfood.seal.download.DownloaderV2
 import com.junkfood.seal.download.Task
 import com.junkfood.seal.download.TaskFactory
 import com.junkfood.seal.util.DownloadUtil
+import com.junkfood.seal.util.MediaPlatformRouter
 import com.junkfood.seal.util.PlaylistResult
 import com.junkfood.seal.util.VideoInfo
 import com.junkfood.seal.util.YoutubeDLInfo
@@ -238,7 +239,7 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
                             }
                         }
 
-                        isSocialCollectionCandidate(url) ->
+                        MediaPlatformRouter.shouldInspectCollections(url) ->
                             DownloadUtil.withExtractorRecovery {
                                 DownloadUtil.getPlaylistOrVideoInfo(
                                     playlistURL = url,
@@ -297,7 +298,7 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
         if (specialMediaUrl != null) {
             urlList.filterNot { it == specialMediaUrl }
                 .forEach { url ->
-                    if (isSocialCollectionCandidate(url)) {
+                    if (MediaPlatformRouter.shouldInspectCollections(url)) {
                         resolveAndQueueSocialPreset(url, preferences)
                     } else {
                         downloader.enqueue(Task(url = url, preferences = preferences))
@@ -307,7 +308,7 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
             return
         }
         urlList.forEach { url ->
-            if (isSocialCollectionCandidate(url)) {
+            if (MediaPlatformRouter.shouldInspectCollections(url)) {
                 resolveAndQueueSocialPreset(url, preferences)
             } else {
                 downloader.enqueue(Task(url = url, preferences = preferences))
@@ -371,21 +372,6 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
                 }
             }
         }
-    }
-
-    private fun isSocialCollectionCandidate(url: String): Boolean {
-        val host =
-            runCatching { java.net.URI(url).host?.lowercase() }
-                .getOrNull()
-                ?: return false
-        return host == "instagram.com" ||
-            host.endsWith(".instagram.com") ||
-            host == "facebook.com" ||
-            host.endsWith(".facebook.com") ||
-            host == "fb.watch" ||
-            host == "pinterest.com" ||
-            host.endsWith(".pinterest.com") ||
-            host == "pin.it"
     }
 
     private fun runCommand(
