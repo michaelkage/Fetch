@@ -183,13 +183,16 @@ data class Thumbnail(val url: String, val height: Double = .0, val width: Double
 @Serializable
 data class PlaylistEntry(
     @SerialName("_type") val type: String? = null,
-    val ieKey: String? = null,
+    @SerialName("ie_key") val ieKey: String? = null,
+    @SerialName("extractor_key") val extractorKey: String? = null,
     val id: String? = null,
     val url: String? = null,
+    @SerialName("webpage_url") val webpageUrl: String? = null,
     val title: String? = null,
     val duration: Double? = .0,
     val uploader: String? = null,
     val channel: String? = null,
+    val thumbnail: String? = null,
     val thumbnails: List<Thumbnail>? = emptyList(),
 )
 
