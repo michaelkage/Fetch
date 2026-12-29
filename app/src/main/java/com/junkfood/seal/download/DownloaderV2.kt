@@ -281,7 +281,7 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                             textId = R.string.download_error_msg,
                             notificationId = notificationId,
                             report = throwable.stackTraceToString(),
-                            message = DownloadUtil.userFacingError(throwable),
+                            message = DownloadUtil.userFacingError(throwable, url),
                         )
                     }
             }
@@ -362,7 +362,7 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                             textId = R.string.download_error_msg,
                             notificationId = notificationId,
                             report = throwable.stackTraceToString(),
-                            message = DownloadUtil.userFacingError(throwable),
+                            message = DownloadUtil.userFacingError(throwable, url),
                         )
                     }
             }
@@ -429,7 +429,7 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                             textId = R.string.download_error_msg,
                             notificationId = notificationId,
                             report = throwable.stackTraceToString(),
-                            message = DownloadUtil.userFacingError(throwable),
+                            message = DownloadUtil.userFacingError(throwable, url),
                         )
                     }
             }
