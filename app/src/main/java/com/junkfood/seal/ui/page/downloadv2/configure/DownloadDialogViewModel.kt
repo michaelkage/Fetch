@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.junkfood.seal.database.objects.CommandTemplate
 import com.junkfood.seal.download.DownloaderV2
 import com.junkfood.seal.download.Task
+import com.junkfood.seal.download.TaskFactory
 import com.junkfood.seal.util.DownloadUtil
 import com.junkfood.seal.util.PlaylistResult
 import com.junkfood.seal.util.VideoInfo
@@ -231,12 +232,96 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
             }
         if (specialMediaUrl != null) {
             urlList.filterNot { it == specialMediaUrl }
-                .forEach { downloader.enqueue(Task(url = it, preferences = preferences)) }
+                .forEach { url ->
+                    if (isSocialCollectionCandidate(url)) {
+                        resolveAndQueueSocialPreset(url, preferences)
+                    } else {
+                        downloader.enqueue(Task(url = url, preferences = preferences))
+                    }
+                }
             fetchPlaylist(Action.FetchPlaylist(specialMediaUrl, preferences))
             return
         }
-        urlList.forEach { downloader.enqueue(Task(url = it, preferences = preferences)) }
+        urlList.forEach { url ->
+            if (isSocialCollectionCandidate(url)) {
+                resolveAndQueueSocialPreset(url, preferences)
+            } else {
+                downloader.enqueue(Task(url = url, preferences = preferences))
+            }
+        }
         hideDialog()
+    }
+
+    /**
+     * Inspect social links that commonly contain carousels or multi-item posts before queueing.
+     * Single-video results reuse their fetched metadata; playlist results become one queue task
+     * per entry. If inspection fails, preserve the normal downloader path.
+     */
+    private fun resolveAndQueueSocialPreset(
+        url: String,
+        preferences: DownloadUtil.DownloadPreferences,
+    ) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val result =
+                DownloadUtil.withExtractorRecovery {
+                    DownloadUtil.getPlaylistOrVideoInfo(
+                        playlistURL = url,
+                        downloadPreferences = preferences,
+                    )
+                }
+
+            withContext(Dispatchers.Main) {
+                when (val info = result.getOrNull()) {
+                    is VideoInfo -> {
+                        val task = Task(url = info.originalUrl.toString(), preferences = preferences)
+                        val state =
+                            Task.State(
+                                downloadState = Task.DownloadState.ReadyWithInfo,
+                                videoInfo = info,
+                                viewState = Task.ViewState.fromVideoInfo(info),
+                            )
+                        downloader.enqueue(task, state)
+                    }
+
+                    is PlaylistResult -> {
+                        val entries = info.entries.orEmpty()
+                        if (entries.isEmpty()) {
+                            downloader.enqueue(Task(url = url, preferences = preferences))
+                        } else {
+                            val indexes =
+                                if (preferences.downloadPlaylist) {
+                                    (1..entries.size).toList()
+                                } else {
+                                    listOf(1)
+                                }
+                            TaskFactory.createWithPlaylistResult(
+                                playlistUrl = url,
+                                indexList = indexes,
+                                playlistResult = info,
+                                preferences = preferences,
+                            ).forEach(downloader::enqueue)
+                        }
+                    }
+
+                    null -> downloader.enqueue(Task(url = url, preferences = preferences))
+                }
+            }
+        }
+    }
+
+    private fun isSocialCollectionCandidate(url: String): Boolean {
+        val host =
+            runCatching { java.net.URI(url).host?.lowercase() }
+                .getOrNull()
+                ?: return false
+        return host == "instagram.com" ||
+            host.endsWith(".instagram.com") ||
+            host == "facebook.com" ||
+            host.endsWith(".facebook.com") ||
+            host == "fb.watch" ||
+            host == "pinterest.com" ||
+            host.endsWith(".pinterest.com") ||
+            host == "pin.it"
     }
 
     private fun runCommand(
