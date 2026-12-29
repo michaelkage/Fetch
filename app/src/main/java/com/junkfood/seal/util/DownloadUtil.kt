@@ -396,7 +396,8 @@ object DownloadUtil {
                         val message = failure.message.orEmpty()
                         val retryable =
                             failure is IOException &&
-                                !listOf("HTTP 401", "HTTP 403", "HTTP 404").any(message::contains)
+                                !listOf("HTTP 400", "HTTP 401", "HTTP 403", "HTTP 404", "HTTP 405", "HTTP 410")
+                                    .any(message::contains)
                         if (!retryable || attempt == 2) throw failure
                         // Keep the partial file. The next request resumes at its exact length.
                         Thread.sleep(500L * (attempt + 1))
