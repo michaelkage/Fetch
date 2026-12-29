@@ -295,13 +295,23 @@ object DownloadUtil {
                                 throw IOException("Media server returned HTTP " + response.code + ".")
                             } else {
                                 val append = offset > 0L && response.code == 206
+                                var expectedTotalBytes: Long? = null
                                 if (append) {
+                                    val contentRange = response.header("Content-Range").orEmpty()
                                     val rangeStart =
                                         Regex("""bytes (\d+)-""")
-                                            .find(response.header("Content-Range").orEmpty())
+                                            .find(contentRange)
                                             ?.groupValues?.get(1)
                                             ?.toLongOrNull()
-                                    if (rangeStart != offset) {
+                                    expectedTotalBytes =
+                                        Regex("""/(\d+)$""")
+                                            .find(contentRange)
+                                            ?.groupValues?.get(1)
+                                            ?.toLongOrNull()
+                                    if (rangeStart != offset ||
+                                        expectedTotalBytes == null ||
+                                        expectedTotalBytes <= offset
+                                    ) {
                                         temporary.delete()
                                         restartFromZero = true
                                     }
@@ -328,7 +338,9 @@ object DownloadUtil {
                                     } else {
                                         val responseLength = body.contentLength()
                                         val totalBytes =
-                                            if (responseLength > 0L) responseLength + offset else -1L
+                                            expectedTotalBytes
+                                                ?: responseLength.takeIf { it >= 0L }?.plus(offset)
+                                                ?: -1L
                                         val startedAt = System.nanoTime()
                                         var downloadedBytes = offset
                                         var transferredThisRun = 0L
