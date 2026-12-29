@@ -38,6 +38,7 @@ import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FloatingActionButton
@@ -45,6 +46,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -299,6 +301,67 @@ fun DownloadPageV2(
 }
 
 @Composable
+private fun ActiveDownloadBar(taskDownloadStateMap: SnapshotStateMap<Task, Task.State>) {
+    val activeEntry =
+        taskDownloadStateMap.entries.firstOrNull { (_, state) ->
+            when (state.downloadState) {
+                is FetchingInfo, is Running, ReadyWithInfo -> true
+                else -> false
+            }
+        }
+
+    if (activeEntry != null) {
+        val (task, state) = activeEntry
+        val runningState = state.downloadState as? Running
+        val statusText =
+            when (state.downloadState) {
+                is FetchingInfo -> stringResource(R.string.fetching_info)
+                ReadyWithInfo -> stringResource(R.string.status_pending)
+                is Running -> runningState?.progressText?.ifBlank {
+                    stringResource(R.string.status_downloading)
+                } ?: stringResource(R.string.status_downloading)
+                else -> ""
+            }
+
+        Card(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = state.viewState.title.ifBlank { task.url },
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(statusText, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                    if (runningState != null && runningState.progress >= 0f) {
+                        Text(
+                            text = "${(runningState.progress * 100).toInt()}%",
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                    }
+                }
+                if (runningState == null || runningState.progress < 0f) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                } else {
+                    LinearProgressIndicator(
+                        progress = { runningState.progress.coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private operator fun PaddingValues.plus(other: PaddingValues): PaddingValues {
     val layoutDirection = LocalLayoutDirection.current
     return PaddingValues(
@@ -352,6 +415,7 @@ fun DownloadPageImplV2(
         modifier = modifier.fillMaxSize().statusBarsPadding(),
         containerColor = MaterialTheme.colorScheme.surface,
         floatingActionButton = { FABs(modifier = Modifier, downloadCallback = downloadCallback) },
+        bottomBar = { ActiveDownloadBar(taskDownloadStateMap) },
     ) { windowInsetsPadding ->
         val lazyListState = rememberLazyGridState()
         val windowWidthSizeClass = LocalWindowWidthState.current
