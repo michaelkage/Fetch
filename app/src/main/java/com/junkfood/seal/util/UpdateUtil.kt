@@ -173,12 +173,16 @@ object UpdateUtil {
                 val url = asset.browserDownloadUrl
                     ?: throw IOException("The release APK has no download URL.")
                 var offset = partial.takeIf { it.isFile }?.length() ?: 0L
+                if (asset.size != null && offset >= asset.size.toLong()) {
+                    partial.delete()
+                    offset = 0L
+                }
                 val requestBuilder = Request.Builder().url(url)
                 if (offset > 0L) requestBuilder.header("Range", "bytes=$offset-")
 
                 client.newCall(requestBuilder.build()).execute().use { response ->
                     if (!response.isSuccessful) {
-                        throw IOException("GitHub returned HTTP \${response.code} while downloading Fetch.")
+                        throw IOException("GitHub returned HTTP ${response.code} while downloading Fetch.")
                     }
                     val append = offset > 0L && response.code == 206
                     if (!append) offset = 0L
@@ -213,7 +217,12 @@ object UpdateUtil {
                 if (asset.size != null && asset.size > 0 && partial.length() != asset.size.toLong()) {
                     throw IOException("The downloaded APK size does not match GitHub's release asset.")
                 }
-                verifyApk(context, partial, release)
+                try {
+                    verifyApk(context, partial, release)
+                } catch (failure: Throwable) {
+                    partial.delete()
+                    throw failure
+                }
                 if (target.exists()) target.delete()
                 if (!partial.renameTo(target)) {
                     partial.copyTo(target, overwrite = true)
@@ -229,8 +238,9 @@ object UpdateUtil {
 
     private fun selectApkAsset(release: Release): AssetsItem {
         val apks = release.assets.orEmpty().filter {
-            it.name?.endsWith(".apk", ignoreCase = true) == true &&
-                !it.name.contains("debug", ignoreCase = true) &&
+            val assetName = it.name.orEmpty()
+            assetName.endsWith(".apk", ignoreCase = true) &&
+                !assetName.contains("debug", ignoreCase = true) &&
                 it.browserDownloadUrl != null
         }
         if (apks.isEmpty()) throw IOException("This release does not contain an APK.")
@@ -288,7 +298,7 @@ object UpdateUtil {
         if (apkVersion < context.getCurrentVersion()) {
             throw IOException("The downloaded APK is older than the installed Fetch version.")
         }
-        if (release != null && apkVersion < release.versionLabel.toVersion()) {
+        if (release != null && apkVersion.compareTo(release.versionLabel.toVersion()) != 0) {
             throw IOException("The APK version does not match the GitHub release.")
         }
     }
