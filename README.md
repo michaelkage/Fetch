@@ -5,7 +5,7 @@ Fetch is an Android media downloader built around **yt-dlp** and the youtubedl-a
 ## What it does
 
 - Downloads supported video and audio sources through yt-dlp's extractor engine.
-- Uses the same extraction pipeline for YouTube, TikTok, Instagram, Facebook, Pinterest and the wider yt-dlp supported-site catalogue. Site support can change when services change their pages; the upstream list marks known broken extractors.
+- Uses yt-dlp for YouTube, TikTok, Instagram, Facebook, Pinterest and its wider supported-site catalogue. Public Snapchat Spotlight and shared `/t/` links also have a native page-data fallback, with yt-dlp as a fallback when Snapchat changes its page format. Site support can change when services change their pages.
 - Detects TikTok photo-mode links (`/@user/photo/<id>`), resolves the ordered photos and available background soundtrack, and opens a selectable list. Selected photos are saved in a `Photos` folder under the configured video directory; soundtrack audio is saved in the configured audio directory.
 - Supports format selection, audio extraction, playlists, subtitles, metadata, thumbnails, SponsorBlock, aria2c and concurrent fragments where the source supports them.
 - Retries transient file/fragment requests and performs one automatic yt-dlp refresh plus one retry when an error looks like an outdated extractor.
@@ -16,7 +16,7 @@ Fetch is an Android media downloader built around **yt-dlp** and the youtubedl-a
 
 Fetch does not maintain a short, hardcoded list of allowed domains. It hands normal URLs to yt-dlp, which selects an extractor from its supported-site catalogue or tries its generic web extractor.
 
-Known upstream extractors include YouTube, TikTok, Instagram, Facebook and Pinterest. **Snapchat is not currently listed as a dedicated yt-dlp extractor**, so Snapchat links are best-effort only and are not promised to work. The same applies to any site whose content is private, DRM-protected, login-gated, region-restricted, expired or otherwise inaccessible to the account/device.
+Known upstream extractors include YouTube, TikTok, Instagram, Facebook, Pinterest and Snapchat Spotlight. Snapchat Spotlight has had recent upstream extraction regressions, so Fetch includes a native fallback for public Spotlight and shared Snap links. Snapchat Stories, private Snaps, private accounts and friends-only content are not supported. No extractor can guarantee access to content that is DRM-protected, login-gated, region-restricted, expired or otherwise inaccessible to the account/device.
 
 For login-protected posts, use the cookie settings in Fetch only for accounts and content you are authorized to access. Never share exported cookies.
 
