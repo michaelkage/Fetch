@@ -33,14 +33,19 @@ object TikTokPhotoResolver {
     fun canHandle(url: String): Boolean = photoUrlPattern.containsMatchIn(url)
 
     fun resolve(url: String, taskKey: String = url): Result<PlaylistResult> = runCatching {
-        val match = photoUrlPattern.find(url)
-            ?: throw IOException("This is not a TikTok photo post URL.")
-        val postId = match.groupValues[1]
-        val pageUrl = url.substringBefore('?').replace("/photo/$postId", "/video/$postId")
+        val directPhotoMatch = photoUrlPattern.find(url)
+        if (directPhotoMatch == null && !shortUrlPattern.matches(url.substringBefore('?'))) {
+            throw IOException("This is not a supported TikTok photo or share URL.")
+        }
+        val requestedUrl =
+            directPhotoMatch?.let { match ->
+                val postId = match.groupValues[1]
+                url.substringBefore('?').replace("/photo/$postId", "/video/$postId")
+            } ?: url
 
         val requestBuilder =
             Request.Builder()
-                .url(pageUrl)
+                .url(requestedUrl)
                 .header("User-Agent", USER_AGENT)
                 .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
                 .header("Accept-Language", "en-US,en;q=0.9")
@@ -50,19 +55,31 @@ object TikTokPhotoResolver {
 
         val call = client.newCall(requestBuilder.build())
         activeCalls[taskKey] = call
-        val html =
+        val responseData =
             try {
                 call.execute().use { response ->
                     if (!response.isSuccessful) {
                         throw IOException("TikTok returned HTTP ${response.code}. Open the post in TikTok and confirm it is visible to your account.")
                     }
-                    response.body?.string() ?: throw IOException("TikTok returned an empty page.")
+                    val finalUrl = response.request.url.toString()
+                    if (!response.request.url.host.endsWith("tiktok.com", ignoreCase = true)) {
+                        throw IOException("TikTok's share link redirected outside TikTok. Check that the copied link is genuine.")
+                    }
+                    val body = response.body?.string() ?: throw IOException("TikTok returned an empty page.")
+                    finalUrl to body
                 }
             } finally {
                 activeCalls.remove(taskKey)
             }
+        val redirectedPostId =
+            redirectedPostPattern.find(java.net.URI(responseData.first).rawPath.orEmpty())
+                ?.groupValues?.getOrNull(1)
+        val postId =
+            directPhotoMatch?.groupValues?.get(1)
+                ?: redirectedPostId
+                ?: throw IOException("The TikTok share link did not resolve to a recognizable post.")
 
-        val payload = extractHydrationJson(html)
+        val payload = extractHydrationJson(responseData.second)
             ?: throw IOException("TikTok did not include post details in its page. The post may require login or TikTok may have changed its page format.")
         val root = JSONObject(payload)
         val item = findPhotoItem(root)
