@@ -323,7 +323,7 @@ fun CookieProfilePage(
                         )
                     }
                     Text(
-                        text = "Cookie presence does not guarantee login: if a platform reports authentication required, open its login page, sign in, then refresh the cookie profile. Fetch cannot restore a revoked session.",
+                        text = "Cookie expiry is checked automatically. When a download reports an authentication failure, Fetch identifies the likely platform and tells you which login to refresh. Saved cookies do not prove that a session is still valid; revoked sessions must be signed in again.",
                         modifier = Modifier.padding(top = 10.dp, bottom = 12.dp),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
