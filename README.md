@@ -7,6 +7,8 @@ Fetch is an Android media downloader built around **yt-dlp** and the youtubedl-a
 - Downloads supported video and audio sources through yt-dlp's extractor engine.
 - Uses yt-dlp for YouTube, TikTok, Instagram, Facebook, Pinterest and its wider supported-site catalogue. Public Snapchat Spotlight and shared `/t/` links also have a native page-data fallback, with yt-dlp as a fallback when Snapchat changes its page format. Site support can change when services change their pages.
 - Detects TikTok photo-mode links (`/@user/photo/<id>`), resolves the ordered photos and available background soundtrack, and opens a selectable list. Selected photos are saved in a `Photos` folder under the configured video directory; soundtrack audio is saved in the configured audio directory.
+- Expands TikTok `vm.tiktok.com`, `vt.tiktok.com` and `/t/` share links before checking whether the destination is a photo carousel.
+- Inspects Instagram, Facebook and Pinterest links in preset-download mode so yt-dlp playlist results can be queued item-by-item instead of silently treating every collection as one video. Single-video results reuse their fetched metadata; failed inspection falls back to the normal queue.
 - Supports format selection, audio extraction, playlists, subtitles, metadata, thumbnails, SponsorBlock, aria2c and concurrent fragments where the source supports them.
 - Retries transient file/fragment requests and performs one automatic yt-dlp refresh plus one retry when an error looks like an outdated extractor.
 - Shows download progress, speed, thumbnails, queue state and cancellation controls. Notifications remain available while Fetch downloads in the background.
