@@ -296,24 +296,15 @@ object DownloadUtil {
                             } else {
                                 val append = offset > 0L && response.code == 206
                                 var expectedTotalBytes: Long? = null
+                                var expectedRangeBytes: Long? = null
                                 if (append) {
                                     val contentRange = response.header("Content-Range").orEmpty()
-                                    val rangeMatch =
-                                        Regex("""^bytes (\d+)-(\d+)/(\d+)$""")
-                                            .matchEntire(contentRange)
-                                    val rangeStart = rangeMatch?.groupValues?.get(1)?.toLongOrNull()
-                                    val rangeEnd = rangeMatch?.groupValues?.get(2)?.toLongOrNull()
-                                    expectedTotalBytes = rangeMatch?.groupValues?.get(3)?.toLongOrNull()
-                                    if (rangeStart != offset ||
-                                        rangeEnd == null ||
-                                        expectedTotalBytes == null ||
-                                        rangeEnd < rangeStart ||
-                                        rangeEnd >= expectedTotalBytes ||
-                                        expectedTotalBytes <= offset
-                                    ) {
-                                        temporary.delete()
-                                        restartFromZero = true
+                                    val range = HttpContentRange.parse(contentRange)
+                                    if (range == null || range.start != offset) {
+                                        throw InvalidContentRangeException("The media server returned an invalid resume range.")
                                     }
+                                    expectedTotalBytes = range.total
+                                    expectedRangeBytes = range.length
                                 }
                                 if (!restartFromZero) {
                                     if (!append) offset = 0L
@@ -336,6 +327,12 @@ object DownloadUtil {
                                         completedPath = finalTarget.absolutePath
                                     } else {
                                         val responseLength = body.contentLength()
+                                        if (expectedRangeBytes != null &&
+                                            responseLength >= 0L &&
+                                            responseLength != expectedRangeBytes
+                                        ) {
+                                            throw InvalidContentRangeException("The media server returned a body length that does not match its resume range.")
+                                        }
                                         val totalBytes =
                                             expectedTotalBytes
                                                 ?: responseLength.takeIf { it >= 0L }?.plus(offset)
@@ -377,6 +374,9 @@ object DownloadUtil {
                                                 output.fd.sync()
                                             }
                                         }
+                                        if (expectedRangeBytes != null && transferredThisRun != expectedRangeBytes) {
+                                            throw InvalidContentRangeException("The media server sent fewer or more bytes than its resume range declared.")
+                                        }
                                         if (temporary.length() == 0L) {
                                             throw IOException("The downloaded file was empty.")
                                         }
@@ -406,6 +406,11 @@ object DownloadUtil {
                     } catch (failure: Throwable) {
                         if (failure is CancellationException || call.isCanceled) {
                             throw CancellationException("The media download was cancelled.")
+                        }
+                        if (failure is InvalidContentRangeException) {
+                            temporary.delete()
+                            if (attempt == 2) throw failure
+                            continue
                         }
                         lastFailure = failure
                         val message = failure.message.orEmpty()
