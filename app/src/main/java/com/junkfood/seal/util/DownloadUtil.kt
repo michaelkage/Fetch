@@ -298,18 +298,17 @@ object DownloadUtil {
                                 var expectedTotalBytes: Long? = null
                                 if (append) {
                                     val contentRange = response.header("Content-Range").orEmpty()
-                                    val rangeStart =
-                                        Regex("""bytes (\d+)-""")
-                                            .find(contentRange)
-                                            ?.groupValues?.get(1)
-                                            ?.toLongOrNull()
-                                    expectedTotalBytes =
-                                        Regex("""/(\d+)$""")
-                                            .find(contentRange)
-                                            ?.groupValues?.get(1)
-                                            ?.toLongOrNull()
+                                    val rangeMatch =
+                                        Regex("""^bytes (\d+)-(\d+)/(\d+)$""")
+                                            .matchEntire(contentRange)
+                                    val rangeStart = rangeMatch?.groupValues?.get(1)?.toLongOrNull()
+                                    val rangeEnd = rangeMatch?.groupValues?.get(2)?.toLongOrNull()
+                                    expectedTotalBytes = rangeMatch?.groupValues?.get(3)?.toLongOrNull()
                                     if (rangeStart != offset ||
+                                        rangeEnd == null ||
                                         expectedTotalBytes == null ||
+                                        rangeEnd < rangeStart ||
+                                        rangeEnd >= expectedTotalBytes ||
                                         expectedTotalBytes <= offset
                                     ) {
                                         temporary.delete()
