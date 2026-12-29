@@ -254,8 +254,20 @@ object UpdateUtil {
                         break
                     } catch (failure: Throwable) {
                         if (failure is CancellationException) throw failure
+                        val message = failure.message.orEmpty()
+                        val retryable =
+                            failure is IOException &&
+                                !listOf(
+                                    "HTTP 400",
+                                    "HTTP 401",
+                                    "HTTP 403",
+                                    "HTTP 404",
+                                    "HTTP 405",
+                                    "HTTP 410",
+                                    "partial APK content without a resume request",
+                                ).any(message::contains)
+                        if (!retryable || attempt == 2) throw failure
                         lastFailure = failure
-                        if (attempt == 2) throw failure
                         delay(500L * (attempt + 1))
                     }
                 }
