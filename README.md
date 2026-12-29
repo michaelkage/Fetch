@@ -36,7 +36,16 @@ The project is an Android/Kotlin application using Jetpack Compose.
 ./gradlew testGenericReleaseUnitTest buildGenericRelease
 ```
 
-The GitHub Actions Android workflow can also build release APK artifacts. A published GitHub Release is required before the in-app release updater can discover a new Fetch version.
+GitHub Actions runs unit tests and builds the generic release APKs on pushes to `main`. To publish an installable update, push a version tag such as `v2.0.0`; the release workflow signs the APKs and publishes them with SHA-256 checksums to GitHub Releases. Manual runs build downloadable workflow artifacts but do not publish a release.
+
+Configure these repository Actions secrets before creating a release tag:
+
+- `SIGNING_KEY`: Base64-encoded Android release keystore file.
+- `ALIAS`: Key alias inside that keystore.
+- `KEY_STORE_PASSWORD`: Keystore password.
+- `KEY_PASSWORD`: Key password.
+
+Keep the same keystore for every release. Changing signing keys prevents Android from installing an update over an existing Fetch installation. The in-app updater reads the latest published GitHub Release, so tag-based publishing is required for update delivery.
 
 ## Engine references
 
