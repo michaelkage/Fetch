@@ -24,7 +24,7 @@ object SnapchatSpotlightResolver {
 
     private val supportedUrl =
         Regex(
-            """https?://(?:www\\.)?snapchat\\.com/(?:spotlight/[\\w-]+|t/[A-Za-z0-9]+|@[^/]+/spotlight/[\\w-]+)""",
+            """https?://(?:www\.)?snapchat\.com/(?:spotlight/[\w-]+|t/[A-Za-z0-9]+|@[^/]+/spotlight/[\w-]+)""",
             RegexOption.IGNORE_CASE,
         )
 
@@ -147,7 +147,7 @@ object SnapchatSpotlightResolver {
                 ?.asSequence()
                 ?.filterNot { it.isBlank() || it.startsWith("#") }
                 ?.mapNotNull { line ->
-                    val fields = line.split('\\t')
+                    val fields = line.split('\t')
                     if (fields.size < 7 || !fields[0].contains("snapchat.com", ignoreCase = true)) {
                         null
                     } else {
