@@ -316,7 +316,7 @@ private fun ActiveDownloadBar(taskDownloadStateMap: SnapshotStateMap<Task, Task.
         val statusText =
             when (state.downloadState) {
                 is FetchingInfo -> stringResource(R.string.fetching_info)
-                ReadyWithInfo -> stringResource(R.string.status_pending)
+                ReadyWithInfo -> stringResource(R.string.active_download_ready)
                 is Running -> runningState?.progressText?.ifBlank {
                     stringResource(R.string.status_downloading)
                 } ?: stringResource(R.string.status_downloading)
