@@ -216,7 +216,11 @@ data class PlaylistEntry(
         }
 
     fun mediaLabel(): String =
-        if (mediaKind() == "Video" && hasSoundtrack()) "Video · soundtrack" else mediaKind()
+        if (mediaKind() in setOf("Video", "Photo") && hasSoundtrack()) {
+            mediaKind() + " · soundtrack"
+        } else {
+            mediaKind()
+        }
 
     fun thumbnailUrl(): String =
         thumbnails
