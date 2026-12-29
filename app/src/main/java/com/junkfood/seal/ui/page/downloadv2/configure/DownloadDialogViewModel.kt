@@ -10,6 +10,7 @@ import com.junkfood.seal.util.PlaylistResult
 import com.junkfood.seal.util.VideoInfo
 import com.junkfood.seal.util.YoutubeDLInfo
 import com.junkfood.seal.util.TikTokPhotoResolver
+import com.junkfood.seal.util.SnapchatSpotlightResolver
 import com.yausername.youtubedl_android.YoutubeDL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -120,15 +121,29 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
         val job =
             viewModelScope.launch(Dispatchers.IO) {
                 val extractionResult: Result<YoutubeDLInfo> =
-                    if (TikTokPhotoResolver.canHandle(url)) {
-                        TikTokPhotoResolver.resolve(url).map { it as YoutubeDLInfo }
-                    } else {
-                        DownloadUtil.withExtractorRecovery {
-                            DownloadUtil.getPlaylistOrVideoInfo(
-                                playlistURL = url,
-                                downloadPreferences = preferences,
-                            )
+                    when {
+                        TikTokPhotoResolver.canHandle(url) ->
+                            TikTokPhotoResolver.resolve(url).map { it as YoutubeDLInfo }
+                        SnapchatSpotlightResolver.canHandle(url) -> {
+                            val snapchatResult = SnapchatSpotlightResolver.resolve(url)
+                            if (snapchatResult.isSuccess) {
+                                snapchatResult.map { it as YoutubeDLInfo }
+                            } else {
+                                DownloadUtil.withExtractorRecovery {
+                                    DownloadUtil.getPlaylistOrVideoInfo(
+                                        playlistURL = url,
+                                        downloadPreferences = preferences,
+                                    )
+                                }
+                            }
                         }
+                        else ->
+                            DownloadUtil.withExtractorRecovery {
+                                DownloadUtil.getPlaylistOrVideoInfo(
+                                    playlistURL = url,
+                                    downloadPreferences = preferences,
+                                )
+                            }
                     }
                 extractionResult
                     .onSuccess { info ->
@@ -188,11 +203,14 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
         urlList: List<String>,
         preferences: DownloadUtil.DownloadPreferences,
     ) {
-        val photoPostUrl = urlList.firstOrNull(TikTokPhotoResolver::canHandle)
-        if (photoPostUrl != null) {
-            urlList.filterNot { it == photoPostUrl }
+        val specialMediaUrl =
+            urlList.firstOrNull {
+                TikTokPhotoResolver.canHandle(it) || SnapchatSpotlightResolver.canHandle(it)
+            }
+        if (specialMediaUrl != null) {
+            urlList.filterNot { it == specialMediaUrl }
                 .forEach { downloader.enqueue(Task(url = it, preferences = preferences)) }
-            fetchPlaylist(Action.FetchPlaylist(photoPostUrl, preferences))
+            fetchPlaylist(Action.FetchPlaylist(specialMediaUrl, preferences))
             return
         }
         urlList.forEach { downloader.enqueue(Task(url = it, preferences = preferences)) }
