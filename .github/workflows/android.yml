@@ -21,6 +21,9 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Ensure Gradle wrapper is executable
+        run: chmod +x ./gradlew
+
       - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
@@ -62,6 +65,26 @@ jobs:
 
       - name: Build Fetch APKs
         run: ./gradlew assembleGenericRelease --stacktrace
+
+      - name: Validate APK package, version and signatures
+        shell: bash
+        run: |
+          set -euo pipefail
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -x "$AAPT"
+          test -x "$APKSIGNER"
+          shopt -s nullglob
+          apks=(app/build/outputs/apk/generic/release/*.apk)
+          test "${#apks[@]}" -gt 0
+          for apk in "${apks[@]}"; do
+            badging="$("$AAPT" dump badging "$apk")"
+            grep -F "package: name='com.michaelkage.fetch'" <<< "$badging"
+            grep -F "versionName=" <<< "$badging"
+            if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+              "$APKSIGNER" verify --verbose --print-certs "$apk"
+            fi
+          done
 
       - name: Collect APKs and checksums
         shell: bash
