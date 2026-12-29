@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.sp
 import com.junkfood.seal.R
 import com.junkfood.seal.download.DownloaderV2
 import com.junkfood.seal.download.TaskFactory
+import com.junkfood.seal.download.Task
 import com.junkfood.seal.ui.common.HapticFeedback.slightHapticFeedback
 import com.junkfood.seal.ui.component.PlaylistItem
 import com.junkfood.seal.ui.component.SealModalBottomSheet
@@ -169,7 +170,27 @@ fun PlaylistSelectionPage(
                 onDownload = {
                     val preferences = preferences.copy(extractAudio = it == Audio)
                     taskList
-                        .map { it.copy(task = it.task.copy(preferences = preferences)) }
+                        .map { item ->
+                            val playlistIndex =
+                                (item.task.type as? Task.TypeInfo.Playlist)?.index
+                            val entry =
+                                playlistIndex?.let { state.result.entries?.getOrNull(it - 1) }
+                            // A single collection can contain photos, audio tracks and videos.
+                            // Never pass the audio-extraction flag to a photo entry; preserve
+                            // audio-only entries and extract video soundtracks when requested.
+                            val extractAudio =
+                                when (entry?.mediaKind()) {
+                                    "Photo" -> false
+                                    "Audio" -> true
+                                    else -> it == Audio
+                                }
+                            item.copy(
+                                task =
+                                    item.task.copy(
+                                        preferences = preferences.copy(extractAudio = extractAudio)
+                                    )
+                            )
+                        }
                         .forEach(downloader::enqueue)
                     onDismissConfigurationSheet()
                     onBack()
