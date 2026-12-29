@@ -41,7 +41,6 @@ import com.yausername.youtubedl_android.YoutubeDLResponse
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -77,13 +76,16 @@ object DownloadUtil {
         if (!failure.isLikelyExtractorFailure()) return firstAttempt
 
         return try {
-            extractorUpdateMutex.withLock {
+            extractorUpdateMutex.lock()
+            try {
                 val now = System.currentTimeMillis()
                 // Coalesce concurrent failures so three queued tasks do not all update yt-dlp.
                 if (now - lastExtractorUpdateAttemptAt >= 5 * 60 * 1000L) {
                     lastExtractorUpdateAttemptAt = now
                     UpdateUtil.updateYtDlp()
                 }
+            } finally {
+                extractorUpdateMutex.unlock()
             }
             operation()
         } catch (cancelled: CancellationException) {
@@ -171,8 +173,11 @@ object DownloadUtil {
                 addOption("--flat-playlist")
                 addOption("--dump-single-json")
                 addOption("-o", BASENAME)
-                addOption("-R", "1")
-                addOption("--socket-timeout", "5")
+                addOption("--retries", "3")
+                addOption("--extractor-retries", "3")
+                addOption("--fragment-retries", "10")
+                addOption("--file-access-retries", "3")
+                addOption("--socket-timeout", "15")
                 downloadPreferences.run {
                     if (extractAudio) {
                         addOption("-x")
@@ -759,6 +764,11 @@ object DownloadUtil {
             request
                 .apply {
                     addOption("--no-mtime")
+                    addOption("--retries", "3")
+                    addOption("--extractor-retries", "3")
+                    addOption("--fragment-retries", "10")
+                    addOption("--file-access-retries", "3")
+                    addOption("--socket-timeout", "15")
                     //                addOption("-v")
                     if (cookies) {
                         enableCookies(userAgentString)
