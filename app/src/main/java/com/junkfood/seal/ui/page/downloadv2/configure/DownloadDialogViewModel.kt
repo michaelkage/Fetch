@@ -197,16 +197,62 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
     private fun fetchFormat(action: Action.FetchFormats) {
         val (url, audioOnly, preferences) = action
         val taskKey = "FetchFormat_$url"
+        val effectivePreferences = preferences.copy(extractAudio = audioOnly)
 
         val job =
             viewModelScope.launch(Dispatchers.IO) {
-                DownloadUtil.withExtractorRecovery {
-                    DownloadUtil.getPlaylistOrVideoInfo(
-                        playlistURL = url,
-                        downloadPreferences = preferences.copy(extractAudio = audioOnly),
-                        taskKey = taskKey,
-                    )
-                }
+                val extractionResult: Result<YoutubeDLInfo> =
+                    when {
+                        TikTokPhotoResolver.canHandle(url) -> {
+                            val photoResult = TikTokPhotoResolver.resolve(url, taskKey)
+                            if (photoResult.isSuccess) {
+                                photoResult.map { it as YoutubeDLInfo }
+                            } else {
+                                DownloadUtil.withExtractorRecovery {
+                                    DownloadUtil.getPlaylistOrVideoInfo(
+                                        playlistURL = url,
+                                        downloadPreferences = effectivePreferences,
+                                        taskKey = taskKey,
+                                    )
+                                }
+                            }
+                        }
+
+                        SnapchatSpotlightResolver.canHandle(url) -> {
+                            val snapchatResult = SnapchatSpotlightResolver.resolve(url, taskKey)
+                            if (snapchatResult.isSuccess) {
+                                snapchatResult.map { it as YoutubeDLInfo }
+                            } else {
+                                DownloadUtil.withExtractorRecovery {
+                                    DownloadUtil.getPlaylistOrVideoInfo(
+                                        playlistURL = url,
+                                        downloadPreferences = effectivePreferences,
+                                        taskKey = taskKey,
+                                    )
+                                }
+                            }
+                        }
+
+                        isSocialCollectionCandidate(url) ->
+                            DownloadUtil.withExtractorRecovery {
+                                DownloadUtil.getPlaylistOrVideoInfo(
+                                    playlistURL = url,
+                                    downloadPreferences = effectivePreferences,
+                                    taskKey = taskKey,
+                                )
+                            }
+
+                        else ->
+                            DownloadUtil.withExtractorRecovery {
+                                DownloadUtil.fetchVideoInfoFromUrl(
+                                    url = url,
+                                    preferences = effectivePreferences,
+                                    taskKey = taskKey,
+                                ).map { it as YoutubeDLInfo }
+                            }
+                    }
+
+                extractionResult
                     .onSuccess { info ->
                         withContext(Dispatchers.Main) {
                             when (info) {
