@@ -167,8 +167,8 @@ fun PlaylistSelectionPage(
                     }
                 },
                 onDismissRequest = onDismissConfigurationSheet,
-                onDownload = {
-                    val preferences = preferences.copy(extractAudio = it == Audio)
+                onDownload = { downloadType ->
+                    val preferences = preferences.copy(extractAudio = downloadType == Audio)
                     taskList
                         .map { item ->
                             val playlistIndex =
@@ -180,10 +180,10 @@ fun PlaylistSelectionPage(
                             // audio-only entries and extract video soundtracks when requested.
                             val extractAudio =
                                 when {
-                                    entry == null -> it == Audio
+                                    entry == null -> downloadType == Audio
                                     entry.mediaKind() == "Audio" -> true
                                     entry.mediaKind() == "Photo" && !entry.hasSoundtrack() -> false
-                                    else -> it == Audio
+                                    else -> downloadType == Audio
                                 }
                             item.copy(
                                 task =
