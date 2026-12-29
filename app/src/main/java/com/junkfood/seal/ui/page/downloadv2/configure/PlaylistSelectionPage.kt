@@ -101,7 +101,20 @@ fun PlaylistSelectionPage(
             skipHalfExpanded = true,
         )
 
-    LaunchedEffect(state) { sheetState.show() }
+    LaunchedEffect(state) {
+        if (state.result.extractorKey == "SnapchatSpotlightResolver") {
+            val playlistUrl = state.result.originalUrl ?: state.result.webpageUrl.orEmpty()
+            TaskFactory.createWithPlaylistResult(
+                playlistUrl = playlistUrl,
+                indexList = listOf(1),
+                playlistResult = state.result,
+                preferences = preferences,
+            ).forEach(downloader::enqueue)
+            onDismissRequest()
+        } else {
+            sheetState.show()
+        }
+    }
     val scope = rememberCoroutineScope()
     val onBack: () -> Unit = {
         scope.launch { sheetState.hide() }.invokeOnCompletion { onDismissRequest() }
