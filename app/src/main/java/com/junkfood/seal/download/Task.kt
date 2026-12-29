@@ -17,6 +17,7 @@ private val TypeInfo.id: String
         when (this) {
             is TypeInfo.CustomCommand -> "${template.id}_${template.name}"
             is TypeInfo.Playlist -> "$index"
+            is TypeInfo.DirectMedia -> "direct_${mediaType}_${fileName}"
             TypeInfo.URL -> ""
         }
 
@@ -43,6 +44,9 @@ data class Task(
         @Serializable data class Playlist(val index: Int = 0) : TypeInfo
 
         @Serializable data class CustomCommand(val template: CommandTemplate) : TypeInfo
+
+        @Serializable
+        data class DirectMedia(val mediaType: String, val fileName: String) : TypeInfo
 
         @Serializable data object URL : TypeInfo
     }
