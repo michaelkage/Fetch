@@ -655,7 +655,14 @@ object DownloadUtil {
                 val cookieList = mutableListOf<Cookie>()
                 query("cookies", projection, null, null, null, null, null).run {
                     while (moveToNext()) {
-                        val expiry = getLong(getColumnIndexOrThrow(CookieScheme.EXPIRY))
+                        val rawExpiry = getLong(getColumnIndexOrThrow(CookieScheme.EXPIRY))
+                        // Chromium stores expires_utc as microseconds since 1601-01-01,
+                        // while Netscape cookie files expect Unix seconds. Session cookies are 0.
+                        val expiry =
+                            if (rawExpiry <= 0L) 0L
+                            else if (rawExpiry > 10_000_000_000L) {
+                                (rawExpiry / 1_000_000L) - 11_644_473_600L
+                            } else rawExpiry
                         val name = getString(getColumnIndexOrThrow(CookieScheme.NAME))
                         val value = getString(getColumnIndexOrThrow(CookieScheme.VALUE))
                         val path = getString(getColumnIndexOrThrow(CookieScheme.PATH))
@@ -687,11 +694,15 @@ object DownloadUtil {
             }
     }
 
-    fun List<Cookie>.toCookiesFileContent(): String =
-        this.fold(StringBuilder(COOKIE_HEADER)) { acc, cookie ->
+    fun List<Cookie>.toCookiesFileContent(): String {
+        val now = System.currentTimeMillis() / 1000L
+        return asSequence()
+            .filter { it.expiry == 0L || it.expiry > now }
+            .fold(StringBuilder(COOKIE_HEADER)) { acc, cookie ->
                 acc.append(cookie.toNetscapeCookieString()).append("\n")
             }
             .toString()
+    }
 
     fun getCookiesContentFromDatabase(): Result<String> =
         getCookieListFromDatabase().mapCatching { it.toCookiesFileContent() }
