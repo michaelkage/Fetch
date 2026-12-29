@@ -40,6 +40,9 @@ import com.yausername.youtubedl_android.YoutubeDLRequest
 import com.yausername.youtubedl_android.YoutubeDLResponse
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.util.Locale
@@ -58,6 +61,78 @@ object DownloadUtil {
     private val jsonFormat = Json { ignoreUnknownKeys = true }
 
     private const val TAG = "DownloadUtil"
+
+    private val extractorUpdateMutex = Mutex()
+
+    @Volatile private var lastExtractorUpdateAttemptAt = 0L
+
+    /**
+     * Retries an extraction/download once after refreshing yt-dlp when the failure looks like
+     * an outdated extractor. Network, authentication and content-availability errors are not
+     * treated as extractor failures.
+     */
+    suspend fun <T> withExtractorRecovery(operation: () -> Result<T>): Result<T> {
+        val firstAttempt = operation()
+        val failure = firstAttempt.exceptionOrNull() ?: return firstAttempt
+        if (!failure.isLikelyExtractorFailure()) return firstAttempt
+
+        return try {
+            extractorUpdateMutex.withLock {
+                val now = System.currentTimeMillis()
+                // Coalesce concurrent failures so three queued tasks do not all update yt-dlp.
+                if (now - lastExtractorUpdateAttemptAt >= 5 * 60 * 1000L) {
+                    lastExtractorUpdateAttemptAt = now
+                    UpdateUtil.updateYtDlp()
+                }
+            }
+            operation()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (updateFailure: Throwable) {
+            Log.w(TAG, "Extractor refresh failed; preserving the original failure", updateFailure)
+            firstAttempt
+        }
+    }
+
+    fun userFacingError(throwable: Throwable): String {
+        val message = generateSequence(throwable) { it.cause }
+            .mapNotNull { it.message }
+            .joinToString(" ")
+            .lowercase(Locale.ROOT)
+
+        return when {
+            listOf("login", "sign in", "authentication", "cookies", "private video", "private post")
+                .any(message::contains) -> context.getString(R.string.download_error_login)
+            listOf("geo-restricted", "not available in your country", "country")
+                .any(message::contains) -> context.getString(R.string.download_error_region)
+            listOf("timed out", "timeout", "connection reset", "network is unreachable", "unable to download webpage")
+                .any(message::contains) -> context.getString(R.string.download_error_network)
+            listOf("unsupported url", "no suitable extractor", "not a valid url")
+                .any(message::contains) -> context.getString(R.string.download_error_unsupported)
+            listOf("no formats found", "requested format is not available", "no video formats")
+                .any(message::contains) -> context.getString(R.string.download_error_no_media)
+            else -> context.getString(R.string.download_error_recovery)
+        }
+    }
+
+    private fun Throwable.isLikelyExtractorFailure(): Boolean {
+        val message = generateSequence(this) { it.cause }
+            .mapNotNull { it.message }
+            .joinToString(" ")
+            .lowercase(Locale.ROOT)
+        return listOf(
+            "unsupported url",
+            "no suitable extractor",
+            "unable to extract",
+            "failed to extract",
+            "extractor error",
+            "signature extraction",
+            "nsig extraction",
+            "challenge solving",
+            "please report this issue",
+            "unable to download webpage: http error 403",
+        ).any(message::contains)
+    }
 
     const val BASENAME = "%(title).200B"
 
