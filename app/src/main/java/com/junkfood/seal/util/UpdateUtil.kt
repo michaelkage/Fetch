@@ -78,20 +78,26 @@ object UpdateUtil {
         }
 
     private fun getLatestRelease(): Release =
-        client.newCall(requestForReleases).execute().body.use {
-            val releaseList = jsonFormat.decodeFromString<List<Release>>(it.string())
+        client.newCall(requestForReleases).execute().use { response ->
+            if (!response.isSuccessful) {
+                throw IOException("GitHub release lookup failed with HTTP ${response.code}.")
+            }
+            val body = response.body ?: throw IOException("GitHub returned an empty release list.")
+            val releaseList = jsonFormat.decodeFromString<List<Release>>(body.string())
             val stable = UPDATE_CHANNEL.getInt() == STABLE
-            val latestRelease =
-                releaseList
-                    .filter { if (stable) it.name.toVersion() is Version.Stable else true }
-                    .maxByOrNull { it.name.toVersion() } ?: throw Exception("null response")
-            latestRelease
+            releaseList
+                .asSequence()
+                .filterNot { it.draft == true }
+                .filter { !stable || it.preRelease != true }
+                .filter { it.versionLabel.toVersion() !is Version.Stable || stable }
+                .maxByOrNull { it.versionLabel.toVersion() }
+                ?: throw IOException("No compatible Fetch release is available.")
         }
 
     fun checkForUpdate(context: Context = App.context): Release? {
         val currentVersion = context.getCurrentVersion()
         val latestRelease = getLatestRelease()
-        val latestVersion = latestRelease.name.toVersion()
+        val latestVersion = latestRelease.versionLabel.toVersion()
         return if (currentVersion < latestVersion) latestRelease else null
     }
 
