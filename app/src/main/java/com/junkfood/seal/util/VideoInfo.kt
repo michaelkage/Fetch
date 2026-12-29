@@ -199,19 +199,31 @@ data class PlaylistEntry(
     @SerialName("vcodec") val videoCodec: String? = null,
     @SerialName("acodec") val audioCodec: String? = null,
 ) {
+    fun hasSoundtrack(): Boolean =
+        audioCodec != null && !audioCodec.equals("none", ignoreCase = true)
+
     fun mediaKind(): String =
         when {
-            mediaType.equals("image", ignoreCase = true) || type.equals("image", ignoreCase = true) -> "Photo"
-            mediaType.equals("audio", ignoreCase = true) || type.equals("audio", ignoreCase = true) -> "Audio"
-            ext in setOf("jpg", "jpeg", "png", "webp", "gif", "avif") -> "Photo"
-            videoCodec != null && videoCodec != "none" -> "Video"
-            audioCodec != null && audioCodec != "none" -> "Audio"
+            mediaType.equals("image", ignoreCase = true) ||
+                type.equals("image", ignoreCase = true) ||
+                ext?.lowercase() in setOf("jpg", "jpeg", "png", "webp", "gif", "avif", "heic") -> "Photo"
+            mediaType.equals("audio", ignoreCase = true) ||
+                type.equals("audio", ignoreCase = true) -> "Audio"
+            videoCodec != null && !videoCodec.equals("none", ignoreCase = true) -> "Video"
+            hasSoundtrack() -> "Audio"
             duration != null && duration > 0 -> "Video"
             else -> "Media"
         }
 
+    fun mediaLabel(): String =
+        if (mediaKind() == "Video" && hasSoundtrack()) "Video · soundtrack" else mediaKind()
+
     fun thumbnailUrl(): String =
-        thumbnails?.asReversed()?.firstNotNullOfOrNull { it.url.takeIf(String::isNotBlank) }
+        thumbnails
+            ?.asSequence()
+            ?.filter { it.url.startsWith("https://") || it.url.startsWith("http://") }
+            ?.maxByOrNull { it.width * it.height }
+            ?.url
             ?: thumbnail.orEmpty()
 }
 
