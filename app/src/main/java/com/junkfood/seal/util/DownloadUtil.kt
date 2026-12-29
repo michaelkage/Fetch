@@ -113,15 +113,62 @@ object DownloadUtil {
         }
     }
 
-    fun userFacingError(throwable: Throwable): String {
-        val message = generateSequence(throwable) { it.cause }
-            .mapNotNull { it.message }
-            .joinToString(" ")
-            .lowercase(Locale.ROOT)
+    fun userFacingError(throwable: Throwable, sourceUrl: String? = null): String {
+        val message =
+            generateSequence(throwable) { it.cause }
+                .mapNotNull { it.message }
+                .joinToString(" ")
+                .lowercase(Locale.ROOT)
+
+        val authenticationFailure =
+            listOf(
+                "login",
+                "sign in",
+                "authentication",
+                "cookies",
+                "private video",
+                "private post",
+                "http 401",
+                "http 403",
+                "unauthorized",
+                "forbidden",
+                "checkpoint_required",
+                "login_required",
+                "challenge_required",
+                "consent required",
+                "not authorized",
+            ).any(message::contains)
+
+        if (authenticationFailure) {
+            val source = sourceUrl.orEmpty().lowercase(Locale.ROOT)
+            val platform =
+                when {
+                    "instagram.com" in source -> "Instagram"
+                    "facebook.com" in source || "fb.watch" in source -> "Facebook"
+                    "pinterest.com" in source || "pin.it" in source -> "Pinterest"
+                    "tiktok.com" in source -> "TikTok"
+                    "snapchat.com" in source -> "Snapchat"
+                    "youtube.com" in source || "youtu.be" in source -> "YouTube / Google"
+                    else -> null
+                }
+            val loginHost =
+                when (platform) {
+                    "Instagram" -> "instagram.com"
+                    "Facebook" -> "facebook.com"
+                    "Pinterest" -> "pinterest.com"
+                    "TikTok" -> "tiktok.com"
+                    "Snapchat" -> "snapchat.com"
+                    "YouTube / Google" -> "accounts.google.com"
+                    else -> null
+                }
+            val sourceHint =
+                if (platform != null) "$platform login may need refreshing."
+                else "The source may require a refreshed login."
+            val hostHint = loginHost?.let { " Sign in to $it." }.orEmpty()
+            return "$sourceHint Open Fetch → Settings → Cookies, refresh that platform's login, then retry.$hostHint Cookie presence alone cannot confirm that a session is still valid."
+        }
 
         return when {
-            listOf("login", "sign in", "authentication", "cookies", "private video", "private post", "http 403", "forbidden")
-                .any(message::contains) -> context.getString(R.string.download_error_login)
             listOf("geo-restricted", "not available in your country", "country")
                 .any(message::contains) -> context.getString(R.string.download_error_region)
             listOf("timed out", "timeout", "connection reset", "network is unreachable", "unable to download webpage", "http 429", "too many requests", "rate limit")
