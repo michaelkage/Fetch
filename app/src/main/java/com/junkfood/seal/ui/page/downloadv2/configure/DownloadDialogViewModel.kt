@@ -13,6 +13,8 @@ import com.junkfood.seal.util.TikTokPhotoResolver
 import com.junkfood.seal.util.SnapchatSpotlightResolver
 import com.yausername.youtubedl_android.YoutubeDL
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -117,13 +119,19 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
 
     private fun fetchPlaylist(action: Action.FetchPlaylist) {
         val (url, preferences) = action
+        val taskKey =
+            when {
+                TikTokPhotoResolver.canHandle(url) -> "FetchTikTok_$url"
+                SnapchatSpotlightResolver.canHandle(url) -> "FetchSnapchat_$url"
+                else -> "FetchPlaylist_$url"
+            }
 
         val job =
             viewModelScope.launch(Dispatchers.IO) {
                 val extractionResult: Result<YoutubeDLInfo> =
                     when {
                         TikTokPhotoResolver.canHandle(url) -> {
-                            val photoResult = TikTokPhotoResolver.resolve(url)
+                            val photoResult = TikTokPhotoResolver.resolve(url, taskKey)
                             if (photoResult.isSuccess) {
                                 photoResult.map { it as YoutubeDLInfo }
                             } else {
@@ -136,7 +144,7 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
                             }
                         }
                         SnapchatSpotlightResolver.canHandle(url) -> {
-                            val snapchatResult = SnapchatSpotlightResolver.resolve(url)
+                            val snapchatResult = SnapchatSpotlightResolver.resolve(url, taskKey)
                             if (snapchatResult.isSuccess) {
                                 snapchatResult.map { it as YoutubeDLInfo }
                             } else {
@@ -156,6 +164,7 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
                                 )
                             }
                     }
+                if (!currentCoroutineContext().isActive) return@launch
                 extractionResult
                     .onSuccess { info ->
                         withContext(Dispatchers.Main) {
@@ -172,14 +181,16 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
                                     }
                                 }
                             }
+                            mSheetStateFlow.update { SheetState.InputUrl }
                             hideDialog()
                         }
                     }
                     .onFailure { th ->
+                        if (!currentCoroutineContext().isActive) return@onFailure
                         mSheetStateFlow.update { SheetState.Error(action = action, throwable = th) }
                     }
             }
-        mSheetStateFlow.update { SheetState.Loading(taskKey = "FetchPlaylist_$url", job = job) }
+        mSheetStateFlow.update { SheetState.Loading(taskKey = taskKey, job = job) }
     }
 
     private fun fetchFormat(action: Action.FetchFormats) {
@@ -266,11 +277,21 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
     private fun cancel(): Boolean {
         return when (val state = sheetState) {
             is SheetState.Loading -> {
+                val nativeResolver =
+                    when {
+                        state.taskKey.startsWith("FetchTikTok_") -> {
+                            TikTokPhotoResolver.cancel(state.taskKey)
+                            true
+                        }
+                        state.taskKey.startsWith("FetchSnapchat_") -> {
+                            SnapchatSpotlightResolver.cancel(state.taskKey)
+                            true
+                        }
+                        else -> false
+                    }
                 val res = YoutubeDL.destroyProcessById(id = state.taskKey)
-                if (res) {
-                    state.job.cancel()
-                }
-                return res
+                if (res || nativeResolver) state.job.cancel()
+                return res || nativeResolver
             }
             else -> false
         }
