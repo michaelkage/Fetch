@@ -242,7 +242,14 @@ object DownloadUtil {
                         }
                 val target = File(directory, safeTitle + "_" + identity + "." + extension)
                 val legacyTarget = File(directory, safeTitle + "_" + legacySuffix + "." + extension)
-                val completedTarget = listOf(target, legacyTarget).firstOrNull { it.isFile && it.length() > 0L }
+                val completedTarget =
+                    directory.listFiles()
+                        ?.firstOrNull {
+                            it.isFile &&
+                                it.length() > 0L &&
+                                it.nameWithoutExtension.endsWith("_$identity")
+                        }
+                        ?: legacyTarget.takeIf { it.isFile && it.length() > 0L }
                 if (completedTarget != null) {
                     temporary.delete()
                     legacyPartial.delete()
@@ -382,7 +389,9 @@ object DownloadUtil {
                         }
                         if (completedPath != null) break
                     } catch (failure: Throwable) {
-                        if (failure is CancellationException) throw failure
+                        if (failure is CancellationException || call.isCanceled) {
+                            throw CancellationException("The media download was cancelled.")
+                        }
                         lastFailure = failure
                         val message = failure.message.orEmpty()
                         val retryable =
