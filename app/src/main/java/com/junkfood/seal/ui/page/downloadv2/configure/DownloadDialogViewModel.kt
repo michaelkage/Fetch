@@ -196,7 +196,12 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
 
     private fun fetchFormat(action: Action.FetchFormats) {
         val (url, audioOnly, preferences) = action
-        val taskKey = "FetchFormat_$url"
+        val taskKey =
+            when {
+                TikTokPhotoResolver.canHandle(url) -> "FetchTikTok_$url"
+                SnapchatSpotlightResolver.canHandle(url) -> "FetchSnapchat_$url"
+                else -> "FetchFormat_$url"
+            }
         val effectivePreferences = preferences.copy(extractAudio = audioOnly)
 
         val job =
