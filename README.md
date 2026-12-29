@@ -8,9 +8,9 @@ Fetch is an Android media downloader built around **yt-dlp** and the youtubedl-a
 - Uses yt-dlp for YouTube, TikTok, Instagram, Facebook, Pinterest and its wider supported-site catalogue. Public Snapchat Spotlight and shared `/t/` links also have a native page-data fallback, with yt-dlp as a fallback when Snapchat changes its page format. Site support can change when services change their pages.
 - Detects TikTok photo-mode links (`/@user/photo/<id>`), resolves the ordered photos and available background soundtrack, and opens a selectable list. Selected photos are saved in a `Photos` folder under the configured video directory; soundtrack audio is saved in the configured audio directory.
 - Expands TikTok `vm.tiktok.com`, `vt.tiktok.com` and `/t/` share links before checking whether the destination is a photo carousel.
-- Inspects Instagram, Facebook and Pinterest links through the playlist-aware path, exposing multi-item posts in the selection screen and queueing detected entries individually in preset mode. Collection rows use the best available thumbnail, identify photos/audio/video when extractor metadata provides enough information, and preserve the source order regardless of selection tap order. Single-video results reuse their fetched metadata; failed inspection falls back to the normal queue.
+- Inspects Instagram, Facebook and Pinterest collections with full per-entry extraction instead of yt-dlp's flat playlist mode, exposing richer individual thumbnails and photo/audio/video metadata in the picker. Video entries with an audio stream are marked as having a soundtrack; choosing the Audio preset extracts that soundtrack from selected video entries. Selected entries preserve source order regardless of tap order. Single-video results reuse their fetched metadata; failed inspection falls back to the normal queue. Actual item coverage and soundtrack metadata still depend on what each platform's extractor exposes.
 - Supports format selection, audio extraction, playlists, subtitles, metadata, thumbnails, SponsorBlock, aria2c and concurrent fragments where the source supports them.
-- Keeps yt-dlp and native direct-media partial downloads resumable when the source supports HTTP Range requests, retries transient file and fragment failures, and uses exact download-archive entries to avoid duplicate downloads when archive tracking is enabled. It performs one automatic yt-dlp refresh plus one retry when an error looks like an outdated extractor.
+- Keeps yt-dlp and native direct-media partial downloads resumable when the source supports HTTP Range requests, validates resume offsets, retries transient network failures automatically, and restarts stale partials when a server rejects a range. Direct-media files use stable source-derived identities to prevent repeat downloads and can recover partials created by earlier Fetch versions. yt-dlp uses exact download-archive entries to avoid duplicates when archive tracking is enabled. It performs one automatic yt-dlp refresh plus one retry when an error looks like an outdated extractor.
 - Shows download progress, speed, thumbnails, queue state and cancellation controls. Notifications remain available while Fetch downloads in the background.
 - Keeps a download queue and restores unfinished tasks after process recreation.
 
@@ -20,7 +20,7 @@ Fetch does not maintain a short, hardcoded allow-list. A small platform router r
 
 Known upstream extractors include YouTube, TikTok, Instagram, Facebook, Pinterest and Snapchat Spotlight. Snapchat Spotlight has had recent upstream extraction regressions, so Fetch includes a native fallback for public Spotlight and shared Snap links. Snapchat Stories, private Snaps, private accounts and friends-only content are not supported. No extractor can guarantee access to content that is DRM-protected, login-gated, region-restricted, expired or otherwise inaccessible to the account/device.
 
-For login-protected posts, use the cookie settings in Fetch only for accounts and content you are authorized to access. Never share exported cookies.
+For login-protected posts, use the cookie settings in Fetch only for accounts and content you are authorized to access. Fetch checks cookie expiry and gives platform-specific refresh guidance when a download reports an authentication failure. Saved cookies do not prove that a session remains valid. Never share exported cookies.
 
 ## TikTok photo posts
 
@@ -45,7 +45,7 @@ Configure these repository Actions secrets before creating a release tag:
 - `KEY_STORE_PASSWORD`: Keystore password.
 - `KEY_PASSWORD`: Key password.
 
-Keep the same keystore for every release. Changing signing keys prevents Android from installing an update over an existing Fetch installation. The in-app updater reads the latest published GitHub Release, selects a matching ABI APK with a universal fallback, resumes interrupted APK downloads when the server supports HTTP Range requests, and checks package ID, version and signing certificate before opening Android's installer. Tag-based publishing is required for update delivery.
+Keep the same keystore for every release. Changing signing keys prevents Android from installing an update over an existing Fetch installation. The in-app updater reads the latest published GitHub Release, selects a matching ABI APK with a universal fallback, resumes interrupted APK downloads when the server supports HTTP Range requests, retries transient failures, validates resume offsets and checks package ID, version and signing certificate before opening Android's installer. GitHub Actions validates the package name and version in every generated APK, verifies release APK signatures, and publishes SHA-256 checksums with tagged releases. Tag-based publishing is required for update delivery.
 
 ## Engine references
 
