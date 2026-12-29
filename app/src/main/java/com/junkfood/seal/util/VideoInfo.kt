@@ -196,13 +196,17 @@ data class PlaylistEntry(
     val thumbnails: List<Thumbnail>? = emptyList(),
     @SerialName("media_type") val mediaType: String? = null,
     val ext: String? = null,
+    @SerialName("vcodec") val videoCodec: String? = null,
+    @SerialName("acodec") val audioCodec: String? = null,
 ) {
     fun mediaKind(): String =
         when {
             mediaType.equals("image", ignoreCase = true) || type.equals("image", ignoreCase = true) -> "Photo"
             mediaType.equals("audio", ignoreCase = true) || type.equals("audio", ignoreCase = true) -> "Audio"
-            duration != null && duration > 0 -> "Video"
             ext in setOf("jpg", "jpeg", "png", "webp", "gif", "avif") -> "Photo"
+            videoCodec != null && videoCodec != "none" -> "Video"
+            audioCodec != null && audioCodec != "none" -> "Audio"
+            duration != null && duration > 0 -> "Video"
             else -> "Media"
         }
 
