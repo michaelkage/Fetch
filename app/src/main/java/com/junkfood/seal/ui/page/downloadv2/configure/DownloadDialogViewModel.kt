@@ -187,6 +187,13 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
         urlList: List<String>,
         preferences: DownloadUtil.DownloadPreferences,
     ) {
+        val photoPostUrl = urlList.firstOrNull(TikTokPhotoResolver::canHandle)
+        if (photoPostUrl != null) {
+            urlList.filterNot { it == photoPostUrl }
+                .forEach { downloader.enqueue(Task(url = it, preferences = preferences)) }
+            fetchPlaylist(Action.FetchPlaylist(photoPostUrl, preferences))
+            return
+        }
         urlList.forEach { downloader.enqueue(Task(url = it, preferences = preferences)) }
         hideDialog()
     }
