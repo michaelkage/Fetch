@@ -86,7 +86,7 @@ import kotlinx.coroutines.launch
 
 private const val TAG = "SponsorPage"
 
-private const val SPONSORS = "Sponsors ☕️"
+private const val SPONSORS = "Fetch supporters ☕️"
 private const val BACKERS = "Backers ❤️"
 private const val SUPPORTERS = "Supporters 💖"
 
@@ -235,7 +235,7 @@ fun SponsorsPage(onNavigateBack: () -> Unit) {
                                 verticalAlignment = Alignment.Bottom,
                             ) {
                                 AsyncImageImpl(
-                                    model = gitHubAvatar("JunkFood02"),
+                                    model = gitHubAvatar("michaelkage"),
                                     contentDescription = null,
                                     modifier =
                                         Modifier.size(48.dp)
@@ -257,7 +257,7 @@ fun SponsorsPage(onNavigateBack: () -> Unit) {
 
                             Button(
                                 onClick = {
-                                    uriHandler.openUri("https://github.com/sponsors/JunkFood02")
+                                    uriHandler.openUri("https://github.com/michaelkage/Fetch")
                                 },
                                 contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
                                 modifier = Modifier.align(Alignment.End),
