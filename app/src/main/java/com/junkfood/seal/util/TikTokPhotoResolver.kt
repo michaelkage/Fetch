@@ -31,7 +31,7 @@ object TikTokPhotoResolver {
     private val photoUrlPattern =
         Regex("""https?://(?:www\.)?(?:m\.)?tiktok\.com/@[^/]+/photo/(\d+)""", RegexOption.IGNORE_CASE)
     private val shortUrlPattern =
-        Regex("""https?://(?:(?:vm|vt)\.tiktok\.com/[A-Za-z0-9]+/?|(?:www\.)?tiktok\.com/t/[A-Za-z0-9]+/?)""", RegexOption.IGNORE_CASE)
+        Regex("""https?://(?:(?:vm|vt)\.tiktok\.com/[A-Za-z0-9_-]+/?|(?:(?:www|m)\.)?tiktok\.com/t/[A-Za-z0-9_-]+/?)""", RegexOption.IGNORE_CASE)
     private val redirectedPostPattern =
         Regex("""/@[^/]+/(?:photo|video)/(\d+)""", RegexOption.IGNORE_CASE)
 
