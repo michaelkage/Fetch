@@ -25,6 +25,8 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -172,50 +174,90 @@ object UpdateUtil {
             flow {
                 val url = asset.browserDownloadUrl
                     ?: throw IOException("The release APK has no download URL.")
-                var offset = partial.takeIf { it.isFile }?.length() ?: 0L
-                if (asset.size != null && offset >= asset.size.toLong()) {
-                    partial.delete()
-                    offset = 0L
-                }
-                val requestBuilder = Request.Builder().url(url)
-                if (offset > 0L) requestBuilder.header("Range", "bytes=$offset-")
+                var downloadedSuccessfully = false
+                var lastFailure: Throwable? = null
 
-                client.newCall(requestBuilder.build()).execute().use { response ->
-                    if (!response.isSuccessful) {
-                        throw IOException("GitHub returned HTTP ${response.code} while downloading Fetch.")
+                for (attempt in 0..2) {
+                    var offset = partial.takeIf { it.isFile }?.length() ?: 0L
+                    if (asset.size != null && offset >= asset.size.toLong()) {
+                        partial.delete()
+                        offset = 0L
                     }
-                    val append = offset > 0L && response.code == 206
-                    if (!append) offset = 0L
-                    val body = response.body ?: throw IOException("GitHub returned an empty APK.")
-                    val responseLength = body.contentLength()
-                    val totalBytes = if (responseLength >= 0L) responseLength + offset else -1L
-                    emit(DownloadStatus.Progress(0))
+                    val requestBuilder = Request.Builder().url(url)
+                    if (offset > 0L) requestBuilder.header("Range", "bytes=$offset-")
 
-                    RandomAccessFile(partial, "rw").use { output ->
-                        if (!append) output.setLength(0L) else output.seek(offset)
-                        body.byteStream().use { input ->
-                            val buffer = ByteArray(64 * 1024)
-                            var downloaded = offset
-                            while (true) {
-                                val count = input.read(buffer)
-                                if (count < 0) break
-                                output.write(buffer, 0, count)
-                                downloaded += count
-                                val percent =
-                                    if (totalBytes > 0L) ((downloaded * 100L) / totalBytes).toInt().coerceIn(0, 99)
-                                    else 0
-                                emit(DownloadStatus.Progress(percent))
+                    try {
+                        client.newCall(requestBuilder.build()).execute().use { response ->
+                            if (response.code == 416 && offset > 0L) {
+                                partial.delete()
+                                throw IOException("The saved APK fragment is no longer valid; restarting the download.")
                             }
-                            output.fd.sync()
-                            if (totalBytes > 0L && downloaded != totalBytes) {
-                                throw IOException("The APK download was incomplete. Fetch kept the partial file so it can resume.")
+                            if (!response.isSuccessful) {
+                                throw IOException("GitHub returned HTTP " + response.code + " while downloading Fetch.")
+                            }
+
+                            val append = offset > 0L && response.code == 206
+                            if (append) {
+                                val rangeStart =
+                                    Regex("""bytes (\d+)-""")
+                                        .find(response.header("Content-Range").orEmpty())
+                                        ?.groupValues?.get(1)
+                                        ?.toLongOrNull()
+                                if (rangeStart != offset) {
+                                    partial.delete()
+                                    throw IOException("GitHub returned an invalid resume range; restarting the download.")
+                                }
+                            }
+                            if (!append) offset = 0L
+
+                            val body = response.body
+                                ?: throw IOException("GitHub returned an empty APK.")
+                            val responseLength = body.contentLength()
+                            val totalBytes = if (responseLength >= 0L) responseLength + offset else -1L
+                            emit(DownloadStatus.Progress(0))
+
+                            RandomAccessFile(partial, "rw").use { output ->
+                                if (!append) output.setLength(0L) else output.seek(offset)
+                                var downloaded = offset
+                                try {
+                                    body.byteStream().use { input ->
+                                        val buffer = ByteArray(64 * 1024)
+                                        while (true) {
+                                            val count = input.read(buffer)
+                                            if (count < 0) break
+                                            output.write(buffer, 0, count)
+                                            downloaded += count
+                                            val percent =
+                                                if (totalBytes > 0L) {
+                                                    ((downloaded * 100L) / totalBytes).toInt().coerceIn(0, 99)
+                                                } else 0
+                                            emit(DownloadStatus.Progress(percent))
+                                        }
+                                    }
+                                } finally {
+                                    output.fd.sync()
+                                }
+                                if (totalBytes > 0L && downloaded != totalBytes) {
+                                    throw IOException("The APK download was incomplete. Fetch kept the partial file so it can resume.")
+                                }
                             }
                         }
+
+                        if (asset.size != null && asset.size > 0 && partial.length() != asset.size.toLong()) {
+                            throw IOException("The downloaded APK size does not match GitHub's release asset.")
+                        }
+                        downloadedSuccessfully = true
+                        break
+                    } catch (failure: Throwable) {
+                        if (failure is CancellationException) throw failure
+                        lastFailure = failure
+                        if (attempt == 2) throw failure
+                        delay(500L * (attempt + 1))
                     }
                 }
 
-                if (asset.size != null && asset.size > 0 && partial.length() != asset.size.toLong()) {
-                    throw IOException("The downloaded APK size does not match GitHub's release asset.")
+                if (!downloadedSuccessfully) {
+                    throw lastFailure ?: IOException("The APK download did not finish.")
                 }
                 try {
                     verifyApk(context, partial, release)
