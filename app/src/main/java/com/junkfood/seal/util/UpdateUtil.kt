@@ -14,6 +14,9 @@ import com.junkfood.seal.util.PreferenceUtil.getInt
 import com.junkfood.seal.util.PreferenceUtil.updateLong
 import com.yausername.youtubedl_android.YoutubeDL
 import java.io.File
+import java.io.IOException
+import java.io.RandomAccessFile
+import java.security.MessageDigest
 import java.util.regex.Pattern
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -102,14 +105,23 @@ object UpdateUtil {
             packageManager.getPackageInfo(packageName, 0).versionName.toVersion()
         }
 
-    private fun Context.getLatestApk() = File(getExternalFilesDir("apk"), "latest.apk")
+    private fun Context.getLatestApk(): File {
+        val directory = getExternalFilesDir("apk") ?: filesDir.resolve("apk")
+        if (!directory.exists()) directory.mkdirs()
+        return File(directory, "latest.apk")
+    }
+
+    private fun Context.getPartialApk(): File = File(getLatestApk().parentFile, "latest.apk.part")
 
     fun installLatestApk(context: Context = App.context) =
         context.run {
-            kotlin
-                .runCatching {
-                    val contentUri =
-                        FileProvider.getUriForFile(this, getFileProvider(), getLatestApk())
+            runCatching {
+                    val apk = getLatestApk()
+                    if (!apk.isFile || apk.length() == 0L) {
+                        throw IOException("The update file is missing. Download the update again.")
+                    }
+                    verifyApk(this, apk)
+                    val contentUri = FileProvider.getUriForFile(this, getFileProvider(), apk)
                     val intent =
                         Intent(Intent.ACTION_VIEW).apply {
                             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -118,25 +130,20 @@ object UpdateUtil {
                         }
                     startActivity(intent)
                 }
-                .onFailure { throwable: Throwable ->
-                    throwable.printStackTrace()
+                .onFailure { throwable ->
+                    Log.e(TAG, "Unable to open downloaded update", throwable)
                     ToastUtil.makeToast(R.string.app_update_failed)
                 }
         }
 
     suspend fun deleteOutdatedApk(context: Context = App.context) =
-        context.runCatching {
-            val apkFile = getLatestApk()
+        withContext(Dispatchers.IO) {
+            val apkFile = context.getLatestApk()
             if (apkFile.exists()) {
-                val apkVersion =
-                    context.packageManager
-                        .getPackageArchiveInfo(apkFile.absolutePath, 0)
-                        ?.versionName
-                        .toVersion()
-                if (apkVersion <= context.getCurrentVersion()) {
-                    apkFile.delete()
-                }
+                val valid = runCatching { verifyApk(context, apkFile) }.isSuccess
+                if (!valid || apkFile.length() == 0L) apkFile.delete()
             }
+            context.getPartialApk().takeIf { it.exists() && it.length() == 0L }?.delete()
         }
 
     suspend fun downloadApk(
@@ -144,87 +151,142 @@ object UpdateUtil {
         release: Release,
     ): Flow<DownloadStatus> =
         withContext(Dispatchers.IO) {
-            val apkVersion =
-                context.packageManager
-                    .getPackageArchiveInfo(context.getLatestApk().absolutePath, 0)
-                    ?.versionName
-                    .toVersion()
+            val asset = selectApkAsset(release)
+            val target = context.getLatestApk()
+            val partial = context.getPartialApk()
 
-            Log.d(TAG, apkVersion.toString())
-
-            if (apkVersion >= release.name.toVersion()) {
-                return@withContext flow<DownloadStatus> {
-                    emit(DownloadStatus.Finished(context.getLatestApk()))
+            if (target.isFile && runCatching { verifyApk(context, target) }.isSuccess) {
+                val installedVersion = target.versionName(context).toVersion()
+                if (installedVersion >= release.versionLabel.toVersion()) {
+                    return@withContext flow { emit(DownloadStatus.Finished(target)) }
                 }
+            } else {
+                target.delete()
             }
 
-            val abiList = Build.SUPPORTED_ABIS
-            val preferredArch = abiList.firstOrNull() ?: return@withContext emptyFlow()
+            flow {
+                val url = asset.browserDownloadUrl
+                    ?: throw IOException("The release APK has no download URL.")
+                var offset = partial.takeIf { it.isFile }?.length() ?: 0L
+                val requestBuilder = Request.Builder().url(url)
+                if (offset > 0L) requestBuilder.header("Range", "bytes=$offset-")
 
-            val targetUrl =
-                release.assets
-                    ?.find {
-                        return@find it.name?.contains(preferredArch) ?: false
+                client.newCall(requestBuilder.build()).execute().use { response ->
+                    if (!response.isSuccessful) {
+                        throw IOException("GitHub returned HTTP \${response.code} while downloading Fetch.")
                     }
-                    ?.browserDownloadUrl ?: return@withContext emptyFlow()
-            val request = Request.Builder().url(targetUrl).build()
-            try {
-                val response = client.newCall(request).execute()
-                val responseBody = response.body
-                return@withContext responseBody.downloadFileWithProgress(context.getLatestApk())
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-            emptyFlow()
-        }
+                    val append = offset > 0L && response.code == 206
+                    if (!append) offset = 0L
+                    val body = response.body ?: throw IOException("GitHub returned an empty APK.")
+                    val responseLength = body.contentLength()
+                    val totalBytes = if (responseLength >= 0L) responseLength + offset else -1L
+                    emit(DownloadStatus.Progress(0))
 
-    private fun ResponseBody.downloadFileWithProgress(saveFile: File): Flow<DownloadStatus> =
-        flow {
-                emit(DownloadStatus.Progress(0))
-
-                var deleteFile = true
-
-                try {
-                    byteStream().use { inputStream ->
-                        saveFile.outputStream().use { outputStream ->
-                            val totalBytes = contentLength()
-                            val data = ByteArray(8_192)
-                            var progressBytes = 0L
-
+                    RandomAccessFile(partial, "rw").use { output ->
+                        if (!append) output.setLength(0L) else output.seek(offset)
+                        body.byteStream().use { input ->
+                            val buffer = ByteArray(64 * 1024)
+                            var downloaded = offset
                             while (true) {
-                                val bytes = inputStream.read(data)
-
-                                if (bytes == -1) {
-                                    break
-                                }
-
-                                outputStream.channel
-                                outputStream.write(data, 0, bytes)
-                                progressBytes += bytes
-                                emit(
-                                    DownloadStatus.Progress(
-                                        percent = ((progressBytes * 100) / totalBytes).toInt()
-                                    )
-                                )
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                output.write(buffer, 0, count)
+                                downloaded += count
+                                val percent =
+                                    if (totalBytes > 0L) ((downloaded * 100L) / totalBytes).toInt().coerceIn(0, 99)
+                                    else 0
+                                emit(DownloadStatus.Progress(percent))
                             }
-
-                            when {
-                                progressBytes < totalBytes -> throw Exception("missing bytes")
-                                progressBytes > totalBytes -> throw Exception("too many bytes")
-                                else -> deleteFile = false
+                            output.fd.sync()
+                            if (totalBytes > 0L && downloaded != totalBytes) {
+                                throw IOException("The APK download was incomplete. Fetch kept the partial file so it can resume.")
                             }
                         }
                     }
-
-                    emit(DownloadStatus.Finished(saveFile))
-                } finally {
-                    if (deleteFile) {
-                        saveFile.delete()
-                    }
                 }
+
+                if (asset.size != null && asset.size > 0 && partial.length() != asset.size.toLong()) {
+                    throw IOException("The downloaded APK size does not match GitHub's release asset.")
+                }
+                verifyApk(context, partial, release)
+                if (target.exists()) target.delete()
+                if (!partial.renameTo(target)) {
+                    partial.copyTo(target, overwrite = true)
+                    partial.delete()
+                }
+                emit(DownloadStatus.Progress(100))
+                emit(DownloadStatus.Finished(target))
+            }.flowOn(Dispatchers.IO).distinctUntilChanged()
+        }
+
+    private val Release.versionLabel: String
+        get() = tagName?.takeIf { it.isNotBlank() } ?: name.orEmpty()
+
+    private fun selectApkAsset(release: Release): AssetsItem {
+        val apks = release.assets.orEmpty().filter {
+            it.name?.endsWith(".apk", ignoreCase = true) == true &&
+                !it.name.contains("debug", ignoreCase = true) &&
+                it.browserDownloadUrl != null
+        }
+        if (apks.isEmpty()) throw IOException("This release does not contain an APK.")
+        val byAbi = Build.SUPPORTED_ABIS.firstNotNullOfOrNull { abi ->
+            apks.firstOrNull { asset ->
+                asset.name.orEmpty().contains(abi, ignoreCase = true)
             }
-            .flowOn(Dispatchers.IO)
-            .distinctUntilChanged()
+        }
+        return byAbi
+            ?: apks.firstOrNull { it.name.orEmpty().contains("universal", ignoreCase = true) }
+            ?: apks.singleOrNull()
+            ?: throw IOException("This release has no APK compatible with this device: " + Build.SUPPORTED_ABIS.joinToString())
+    }
+
+    private fun File.versionName(context: Context): String =
+        context.packageManager.getPackageArchiveInfo(absolutePath, 0)?.versionName.orEmpty()
+
+    private fun verifyApk(context: Context, apk: File, release: Release? = null) {
+        val manager = context.packageManager
+        val signingFlag =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                PackageManager.GET_SIGNING_CERTIFICATES
+            } else {
+                @Suppress("DEPRECATION") PackageManager.GET_SIGNATURES
+            }
+        val archive =
+            manager.getPackageArchiveInfo(apk.absolutePath, signingFlag)
+                ?: throw IOException("The downloaded file is not a valid Android APK.")
+        if (archive.packageName != context.packageName) {
+            throw IOException("This APK belongs to a different app: " + archive.packageName)
+        }
+        val installed =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                manager.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(signingFlag.toLong()))
+            } else {
+                @Suppress("DEPRECATION") manager.getPackageInfo(context.packageName, signingFlag)
+            }
+        fun signerDigests(info: android.content.pm.PackageInfo): Set<String> {
+            val signatures =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    info.signingInfo?.apkContentsSigners
+                } else {
+                    @Suppress("DEPRECATION") info.signatures
+                } ?: emptyArray()
+            return signatures.map { signature ->
+                MessageDigest.getInstance("SHA-256")
+                    .digest(signature.toByteArray())
+                    .joinToString("") { byte -> "%02x".format(byte) }
+            }.toSet()
+        }
+        if (signerDigests(archive).isEmpty() || signerDigests(archive) != signerDigests(installed)) {
+            throw IOException("The APK was signed with a different key. Android cannot install it as an update to this Fetch installation.")
+        }
+        val apkVersion = archive.versionName.toVersion()
+        if (apkVersion < context.getCurrentVersion()) {
+            throw IOException("The downloaded APK is older than the installed Fetch version.")
+        }
+        if (release != null && apkVersion < release.versionLabel.toVersion()) {
+            throw IOException("The APK version does not match the GitHub release.")
+        }
+    }
 
     @Serializable
     data class Release(
