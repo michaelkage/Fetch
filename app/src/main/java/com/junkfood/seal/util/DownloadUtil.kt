@@ -283,7 +283,11 @@ object DownloadUtil {
                     try {
                         var restartFromZero = false
                         call.execute().use { response ->
-                            if (response.code == 416 && offset > 0L) {
+                            if (response.code == 206 && offset == 0L) {
+                                // A partial response without a Range request is not a complete file.
+                                temporary.delete()
+                                restartFromZero = true
+                            } else if (response.code == 416 && offset > 0L) {
                                 // The partial is stale or no longer matches the remote object.
                                 temporary.delete()
                                 restartFromZero = true
