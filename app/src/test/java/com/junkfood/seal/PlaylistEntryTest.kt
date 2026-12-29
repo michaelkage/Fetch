@@ -39,4 +39,31 @@ class PlaylistEntryTest {
             PlaylistEntry(thumbnail = "https://cdn.example/fallback.jpg").thumbnailUrl(),
         )
     }
+    @Test
+    fun identifiesVideoSoundtrackAvailability() {
+        val videoWithAudio =
+            PlaylistEntry(videoCodec = "avc1", audioCodec = "aac")
+        assertEquals(true, videoWithAudio.hasSoundtrack())
+        assertEquals("Video · soundtrack", videoWithAudio.mediaLabel())
+
+        val silentVideo =
+            PlaylistEntry(videoCodec = "avc1", audioCodec = "none")
+        assertEquals(false, silentVideo.hasSoundtrack())
+        assertEquals("Video", silentVideo.mediaLabel())
+    }
+
+    @Test
+    fun choosesLargestUsableIndividualThumbnail() {
+        val entry =
+            PlaylistEntry(
+                thumbnails =
+                    listOf(
+                        Thumbnail("https://cdn.example/small.jpg", width = 120.0, height = 120.0),
+                        Thumbnail("https://cdn.example/large.jpg", width = 1080.0, height = 1080.0),
+                        Thumbnail("file:///private/cache.jpg", width = 4000.0, height = 4000.0),
+                    ),
+            )
+        assertEquals("https://cdn.example/large.jpg", entry.thumbnailUrl())
+    }
+
 }
