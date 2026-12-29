@@ -201,13 +201,23 @@ object UpdateUtil {
                             }
 
                             val append = offset > 0L && response.code == 206
+                            var expectedTotalBytes: Long? = null
                             if (append) {
+                                val contentRange = response.header("Content-Range").orEmpty()
                                 val rangeStart =
                                     Regex("""bytes (\d+)-""")
-                                        .find(response.header("Content-Range").orEmpty())
+                                        .find(contentRange)
                                         ?.groupValues?.get(1)
                                         ?.toLongOrNull()
-                                if (rangeStart != offset) {
+                                expectedTotalBytes =
+                                    Regex("""/(\d+)$""")
+                                        .find(contentRange)
+                                        ?.groupValues?.get(1)
+                                        ?.toLongOrNull()
+                                if (rangeStart != offset ||
+                                    expectedTotalBytes == null ||
+                                    expectedTotalBytes <= offset
+                                ) {
                                     partial.delete()
                                     throw IOException("GitHub returned an invalid resume range; restarting the download.")
                                 }
@@ -217,7 +227,10 @@ object UpdateUtil {
                             val body = response.body
                                 ?: throw IOException("GitHub returned an empty APK.")
                             val responseLength = body.contentLength()
-                            val totalBytes = if (responseLength >= 0L) responseLength + offset else -1L
+                            val totalBytes =
+                                expectedTotalBytes
+                                    ?: responseLength.takeIf { it >= 0L }?.plus(offset)
+                                    ?: -1L
                             emit(DownloadStatus.Progress(0))
 
                             RandomAccessFile(partial, "rw").use { output ->
