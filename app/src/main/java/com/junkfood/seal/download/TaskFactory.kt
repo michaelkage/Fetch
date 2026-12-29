@@ -100,7 +100,7 @@ object TaskFactory {
                         title = entry.title ?: "${playlistResult.title} - $index",
                         duration = entry.duration?.roundToInt() ?: 0,
                         uploader = entry.uploader ?: entry.channel ?: playlistResult.channel ?: "",
-                        thumbnailUrl = (entry.thumbnails?.lastOrNull()?.url) ?: "",
+                        thumbnailUrl = entry.thumbnailUrl(),
                     )
                 val task =
                     if (playlistResult.extractorKey in setOf("TikTokPhotoResolver", "SnapchatSpotlightResolver")) {
