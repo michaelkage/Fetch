@@ -389,7 +389,7 @@ fun PlaylistSelectionPageImpl(
                                     ?: entry.uploader
                                     ?: result.channel
                                     ?: result.uploader,
-                            mediaKind = entry.mediaKind(),
+                            mediaKind = entry.mediaLabel(),
                             selected = selectedItems.contains(index),
                             onClick = {
                                 if (selectedItems.contains(index)) selectedItems.remove(index)
