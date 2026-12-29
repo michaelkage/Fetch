@@ -102,7 +102,24 @@ object TaskFactory {
                         uploader = entry.uploader ?: entry.channel ?: playlistResult.channel ?: "",
                         thumbnailUrl = (entry.thumbnails?.lastOrNull()?.url) ?: "",
                     )
-                val task = Task(url = playlistUrl, preferences = preferences, type = Task.TypeInfo.Playlist(index))
+                val task =
+                    if (playlistResult.extractorKey == "TikTokPhotoResolver") {
+                        Task(
+                            url = entry.url ?: "",
+                            type =
+                                Task.TypeInfo.DirectMedia(
+                                    mediaType = entry.type ?: "image",
+                                    fileName = entry.title ?: "TikTok media $index",
+                                ),
+                            preferences = preferences,
+                        )
+                    } else {
+                        Task(
+                            url = playlistUrl,
+                            preferences = preferences,
+                            type = Task.TypeInfo.Playlist(index),
+                        )
+                    }
                 val state =
                     Task.State(downloadState = Idle, videoInfo = null, viewState = viewState)
                 TaskWithState(task, state)
