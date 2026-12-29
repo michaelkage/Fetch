@@ -115,8 +115,13 @@ fun PlaylistSelectionPage(
 
     SealModalBottomSheetM2Variant(sheetState = sheetState, sheetGesturesEnabled = false) {
         PlaylistSelectionPageImpl(result = state.result, onDismissRequest = onBack) {
-            taskList = it
-            showConfigurationSheet = true
+            if (state.result.extractorKey == "TikTokPhotoResolver") {
+                it.forEach(downloader::enqueue)
+                onBack()
+            } else {
+                taskList = it
+                showConfigurationSheet = true
+            }
         }
     }
 
