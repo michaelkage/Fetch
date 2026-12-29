@@ -282,6 +282,51 @@ fun CookieProfilePage(
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                val nowSeconds = System.currentTimeMillis() / 1000L
+                val platformDomains =
+                    listOf(
+                        "TikTok" to "tiktok.com",
+                        "Instagram" to "instagram.com",
+                        "Facebook" to "facebook.com",
+                        "Pinterest" to "pinterest.com",
+                        "Snapchat" to "snapchat.com",
+                        "YouTube" to "youtube.com",
+                    )
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp)) {
+                    Text(
+                        text = "Platform session health",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    platformDomains.forEach { (platform, domain) ->
+                        val matching = cookieList.filter {
+                            it.domain.trimStart('.').equals(domain, ignoreCase = true) ||
+                                it.domain.trimStart('.').endsWith(".$domain", ignoreCase = true)
+                        }
+                        val active = matching.count { it.expiry == 0L || it.expiry > nowSeconds }
+                        val expired = matching.size - active
+                        val status =
+                            when {
+                                active > 0 -> "$active active cookie(s)"
+                                expired > 0 -> "Cookies expired — sign in again"
+                                else -> "No saved session"
+                            }
+                        Text(
+                            text = "$platform · $status",
+                            modifier = Modifier.padding(top = 6.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            color =
+                                if (active > 0) MaterialTheme.colorScheme.onSurfaceVariant
+                                else MaterialTheme.colorScheme.error,
+                        )
+                    }
+                    Text(
+                        text = "If a platform reports login required, open its cookie login page, sign in, then refresh the cookie profile. Fetch cannot restore an expired or revoked session.",
+                        modifier = Modifier.padding(top = 10.dp, bottom = 12.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
     }
