@@ -138,7 +138,7 @@ object SnapchatSpotlightResolver {
         return null
     }
 
-    private fun cookieHeader(): String? {
+    fun cookieHeader(): String? {
         val cookieFile = runCatching { context.getCookiesFile() }.getOrNull()
         val fromFile =
             cookieFile
