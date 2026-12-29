@@ -285,31 +285,33 @@ fun CookieProfilePage(
                 val nowSeconds = System.currentTimeMillis() / 1000L
                 val platformDomains =
                     listOf(
-                        "TikTok" to "tiktok.com",
-                        "Instagram" to "instagram.com",
-                        "Facebook" to "facebook.com",
-                        "Pinterest" to "pinterest.com",
-                        "Snapchat" to "snapchat.com",
-                        "YouTube" to "youtube.com",
+                        "TikTok" to listOf("tiktok.com"),
+                        "Instagram" to listOf("instagram.com"),
+                        "Facebook" to listOf("facebook.com"),
+                        "Pinterest" to listOf("pinterest.com"),
+                        "Snapchat" to listOf("snapchat.com"),
+                        "YouTube / Google" to listOf("youtube.com", "google.com"),
                     )
                 Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp)) {
                     Text(
-                        text = "Platform session health",
+                        text = "Platform cookie health",
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
-                    platformDomains.forEach { (platform, domain) ->
-                        val matching = cookieList.filter {
-                            it.domain.trimStart('.').equals(domain, ignoreCase = true) ||
-                                it.domain.trimStart('.').endsWith(".$domain", ignoreCase = true)
+                    platformDomains.forEach { (platform, domains) ->
+                        val matching = cookieList.filter { cookie ->
+                            domains.any { domain ->
+                                cookie.domain.trimStart('.').equals(domain, ignoreCase = true) ||
+                                    cookie.domain.trimStart('.').endsWith(".$domain", ignoreCase = true)
+                            }
                         }
                         val active = matching.count { it.expiry == 0L || it.expiry > nowSeconds }
                         val expired = matching.size - active
                         val status =
                             when {
                                 active > 0 -> "$active active cookie(s)"
-                                expired > 0 -> "Cookies expired — sign in again"
-                                else -> "No saved session"
+                                expired > 0 -> "No unexpired cookies — sign in again"
+                                else -> "No saved cookies"
                             }
                         Text(
                             text = "$platform · $status",
@@ -321,7 +323,7 @@ fun CookieProfilePage(
                         )
                     }
                     Text(
-                        text = "If a platform reports login required, open its cookie login page, sign in, then refresh the cookie profile. Fetch cannot restore an expired or revoked session.",
+                        text = "Cookie presence does not guarantee login: if a platform reports authentication required, open its login page, sign in, then refresh the cookie profile. Fetch cannot restore a revoked session.",
                         modifier = Modifier.padding(top = 10.dp, bottom = 12.dp),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
