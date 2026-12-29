@@ -109,7 +109,13 @@ object TaskFactory {
                             type =
                                 Task.TypeInfo.DirectMedia(
                                     mediaType = entry.type ?: "image",
-                                    fileName = entry.title ?: "TikTok media $index",
+                                    fileName = entry.title ?: "Downloaded media $index",
+                                    referer =
+                                        if (playlistResult.extractorKey == "SnapchatSpotlightResolver") {
+                                            "https://www.snapchat.com/"
+                                        } else {
+                                            "https://www.tiktok.com/"
+                                        },
                                 ),
                             preferences = preferences,
                         )
