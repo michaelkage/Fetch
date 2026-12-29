@@ -8,6 +8,7 @@ import com.junkfood.seal.download.Task
 import com.junkfood.seal.util.DownloadUtil
 import com.junkfood.seal.util.PlaylistResult
 import com.junkfood.seal.util.VideoInfo
+import com.junkfood.seal.util.YoutubeDLInfo
 import com.junkfood.seal.util.TikTokPhotoResolver
 import com.yausername.youtubedl_android.YoutubeDL
 import kotlinx.coroutines.Dispatchers
@@ -118,9 +119,9 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
 
         val job =
             viewModelScope.launch(Dispatchers.IO) {
-                val extractionResult =
+                val extractionResult: Result<YoutubeDLInfo> =
                     if (TikTokPhotoResolver.canHandle(url)) {
-                        TikTokPhotoResolver.resolve(url)
+                        TikTokPhotoResolver.resolve(url).map { it as YoutubeDLInfo }
                     } else {
                         DownloadUtil.withExtractorRecovery {
                             DownloadUtil.getPlaylistOrVideoInfo(
