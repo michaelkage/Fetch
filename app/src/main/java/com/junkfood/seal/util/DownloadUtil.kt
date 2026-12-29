@@ -660,9 +660,15 @@ object DownloadUtil {
                         val value = getString(getColumnIndexOrThrow(CookieScheme.VALUE))
                         val path = getString(getColumnIndexOrThrow(CookieScheme.PATH))
                         val secure = getLong(getColumnIndexOrThrow(CookieScheme.SECURE)) == 1L
-                        val hostKey = getString(getColumnIndexOrThrow(CookieScheme.HOST))
+                        val hostKey =
+                            getString(getColumnIndexOrThrow(CookieScheme.HOST))
+                                ?.trim()
+                                .orEmpty()
+                        // WebView can retain malformed/empty cookie rows after a site clears
+                        // or replaces a session. Do not let one bad row abort every export.
+                        if (hostKey.isBlank()) continue
 
-                        val host = if (hostKey[0] != '.') ".$hostKey" else hostKey
+                        val host = if (hostKey.startsWith('.')) hostKey else ".$hostKey"
                         cookieList.add(
                             Cookie(
                                 domain = host,
