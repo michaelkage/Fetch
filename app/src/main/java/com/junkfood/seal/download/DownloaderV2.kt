@@ -237,10 +237,10 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
 
     private fun Task.prepare() {
         check(downloadState == Idle)
-        if (type is TypeInfo.CustomCommand) {
-            execute()
-        } else {
-            fetchInfo()
+        when (type) {
+            is TypeInfo.CustomCommand -> execute()
+            is TypeInfo.DirectMedia -> downloadDirectMedia()
+            else -> fetchInfo()
         }
     }
 
@@ -281,6 +281,7 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                             textId = R.string.download_error_msg,
                             notificationId = notificationId,
                             report = throwable.stackTraceToString(),
+                            message = DownloadUtil.userFacingError(throwable),
                         )
                     }
             }
@@ -368,9 +369,82 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
             .also { job -> downloadState = Running(job = job, taskId = id) }
     }
 
+    private fun Task.downloadDirectMedia() {
+        val media = type as? TypeInfo.DirectMedia ?: return
+        scope
+            .launch(Dispatchers.IO) {
+                NotificationUtil.notifyProgress(
+                    notificationId = notificationId,
+                    progress = 0,
+                    text = appContext.getString(R.string.download_preparing),
+                    title = viewState.title,
+                    taskId = id,
+                )
+                DownloadUtil.downloadDirectMedia(
+                    url = url,
+                    title = media.fileName,
+                    mediaType = media.mediaType,
+                    taskId = id,
+                ) { progressPercentage, _, text ->
+                    when (val preState = downloadState) {
+                        is Running -> {
+                            val progress = progressPercentage / 100f
+                            downloadState = preState.copy(progress = progress, progressText = text)
+                            NotificationUtil.notifyProgress(
+                                notificationId = notificationId,
+                                progress = progressPercentage.toInt().coerceAtLeast(0),
+                                text = text,
+                                title = viewState.title,
+                                taskId = id,
+                            )
+                        }
+                        else -> {}
+                    }
+                }
+                    .onSuccess { pathList ->
+                        downloadState = Completed(pathList.firstOrNull())
+                        FileUtil.createIntentForOpeningFile(pathList.firstOrNull()).run {
+                            NotificationUtil.finishNotification(
+                                notificationId = notificationId,
+                                title = viewState.title,
+                                text = appContext.getString(R.string.download_finish_notification),
+                                intent =
+                                    if (this != null)
+                                        PendingIntent.getActivity(
+                                            appContext,
+                                            0,
+                                            this,
+                                            PendingIntent.FLAG_IMMUTABLE,
+                                        )
+                                    else null,
+                            )
+                        }
+                    }
+                    .onFailure { throwable ->
+                        if (throwable is YoutubeDL.CanceledException) return@onFailure
+                        downloadState = Error(throwable = throwable, action = Download)
+                        NotificationUtil.notifyError(
+                            title = viewState.title,
+                            textId = R.string.download_error_msg,
+                            notificationId = notificationId,
+                            report = throwable.stackTraceToString(),
+                            message = DownloadUtil.userFacingError(throwable),
+                        )
+                    }
+            }
+            .also { job -> downloadState = Running(job = job, taskId = id) }
+    }
     private fun Task.cancelImpl(): Boolean {
         when (val preState = downloadState) {
             is DownloadState.Cancelable -> {
+                if (type is TypeInfo.DirectMedia) {
+                    DownloadUtil.cancelDirectMedia(preState.taskId)
+                    preState.job.cancel()
+                    val progress = if (preState is Running) preState.progress else null
+                    NotificationUtil.cancelNotification(notificationId)
+                    downloadState = Canceled(action = preState.action, progress = progress)
+                    return true
+                }
                 val res = YoutubeDL.destroyProcessById(preState.taskId)
                 if (res) {
                     preState.job.cancel()
@@ -400,7 +474,7 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
             is DownloadState.Restartable -> {
                 downloadState =
                     when (preState.action) {
-                        Download -> ReadyWithInfo
+                        Download -> if (type is TypeInfo.DirectMedia) Idle else ReadyWithInfo
                         FetchInfo -> Idle
                     }
             }
