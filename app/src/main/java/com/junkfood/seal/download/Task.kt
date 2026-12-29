@@ -46,7 +46,11 @@ data class Task(
         @Serializable data class CustomCommand(val template: CommandTemplate) : TypeInfo
 
         @Serializable
-        data class DirectMedia(val mediaType: String, val fileName: String) : TypeInfo
+        data class DirectMedia(
+            val mediaType: String,
+            val fileName: String,
+            val referer: String = "https://www.tiktok.com/",
+        ) : TypeInfo
 
         @Serializable data object URL : TypeInfo
     }
