@@ -33,10 +33,10 @@ If TikTok changes the page data format, blocks the request, or requires a sessio
 The project is an Android/Kotlin application using Jetpack Compose.
 
 ```bash
-./gradlew testGenericReleaseUnitTest buildGenericRelease
+./gradlew testGenericReleaseUnitTest assembleGenericRelease
 ```
 
-GitHub Actions runs unit tests and builds the generic release APKs on pushes to `main`. To publish an installable update, push a version tag such as `v2.0.0`; the release workflow signs the APKs and publishes them with SHA-256 checksums to GitHub Releases. Manual runs build downloadable workflow artifacts but do not publish a release.
+The main GitHub Actions workflow is configured to run unit tests and build the generic release APKs on pushes to `main`; the pull-request workflow runs the same test and build tasks. To publish an installable update, push a version tag such as `v2.0.0`; the release workflow signs the APKs and publishes them with SHA-256 checksums to GitHub Releases. Manual runs build downloadable workflow artifacts but do not publish a release.
 
 Configure these repository Actions secrets before creating a release tag:
 
