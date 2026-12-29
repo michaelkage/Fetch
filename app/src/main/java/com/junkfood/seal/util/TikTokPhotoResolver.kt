@@ -97,7 +97,7 @@ object TikTokPhotoResolver {
         }
 
         val music = item.optJSONObject("music")
-        val audioUrl = music?.optString("playUrl").orEmpty()
+        val audioUrl = extractAudioUrl(music).orEmpty()
         if (audioUrl.startsWith("http")) {
             val track = music?.optString("title").orEmpty().ifBlank { "Background audio" }
             val artist = music?.optString("authorName").orEmpty()
@@ -195,6 +195,18 @@ object TikTokPhotoResolver {
         return null
     }
 
+    private fun extractAudioUrl(music: JSONObject?): String? {
+        val playUrl = music?.opt("playUrl")
+        if (playUrl is String && playUrl.startsWith("http")) return playUrl
+        if (playUrl is JSONObject) {
+            val urls = playUrl.optJSONArray("urlList") ?: playUrl.optJSONArray("url_list")
+            for (index in (urls?.length() ?: 0) - 1 downTo 0) {
+                urls?.optString(index)?.takeIf { it.startsWith("http") }?.let { return it }
+            }
+            playUrl.optString("url").takeIf { it.startsWith("http") }?.let { return it }
+        }
+        return null
+    }
     private fun extractImageUrl(image: JSONObject): String? {
         val candidates =
             listOf(
