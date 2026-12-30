@@ -95,4 +95,60 @@ class PlaylistEntryTest {
         assertEquals("https://cdn.example/large.jpg", entry.thumbnailUrl())
     }
 
+    @Test
+    fun exposesDirectMediaStreamsAndPreservesStreamMetadata() {
+        val entry =
+            PlaylistEntry(
+                type = "video",
+                url = "https://www.instagram.com/p/example/",
+                formats =
+                    listOf(
+                        com.junkfood.seal.util.Format(
+                            formatId = "video-720",
+                            ext = "mp4",
+                            url = "https://cdn.example/video.mp4?token=secret",
+                            vcodec = "avc1",
+                            acodec = "aac",
+                            width = 1280.0,
+                            height = 720.0,
+                            tbr = 1800.0,
+                        ),
+                        com.junkfood.seal.util.Format(
+                            formatId = "audio-only",
+                            ext = "m4a",
+                            url = "https://cdn.example/audio.m4a",
+                            vcodec = "none",
+                            acodec = "aac",
+                            abr = 128.0,
+                        ),
+                    ),
+            )
+        val candidates = entry.mediaCandidates()
+        assertEquals(2, candidates.size)
+        assertEquals("Video", candidates[0].mediaKind)
+        assertEquals(true, candidates[0].hasAudio)
+        assertEquals(1280.0, candidates[0].width)
+        assertEquals("Audio", candidates[1].mediaKind)
+        assertEquals("audio-only", candidates[1].formatId)
+    }
+
+    @Test
+    fun recognizesDirectPhotoEntriesButNotPostPageUrls() {
+        val photo =
+            PlaylistEntry(
+                type = "image",
+                url = "https://cdn.example/photo.webp?width=1080",
+                ext = "webp",
+            )
+        assertEquals(1, photo.mediaCandidates().size)
+        assertEquals("Photo", photo.mediaCandidates().single().mediaKind)
+
+        val post =
+            PlaylistEntry(
+                type = "video",
+                url = "https://www.facebook.com/reel/123456/",
+            )
+        assertEquals(0, post.mediaCandidates().size)
+    }
+
 }
