@@ -3,6 +3,7 @@ package com.junkfood.seal
 import com.junkfood.seal.ui.page.settings.network.Cookie
 import com.junkfood.seal.ui.page.settings.network.CookieSessionHealth
 import com.junkfood.seal.ui.page.settings.network.CookieSessionProbeStatus
+import com.junkfood.seal.ui.page.settings.network.CookieSessionProbeStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -61,6 +62,25 @@ class CookieSessionHealthTest {
             CookieSessionProbeStatus.INCONCLUSIVE,
             CookieSessionHealth.classifyProbeResponse(429, "", "rate limited"),
         )
+    }
+
+    @Test
+    fun skipsNetworkProbeWhenNoActiveCookiesExist() {
+        val result =
+            CookieSessionHealth.probe(
+                "Instagram",
+                listOf(Cookie(domain = ".instagram.com", name = "sessionid", value = "expired", path = "/", secure = true, expiry = 1L)),
+                nowSeconds = 1_800_000_000L,
+            )
+        assertEquals(CookieSessionProbeStatus.NO_COOKIES, result.status)
+    }
+
+    @Test
+    fun classifiesLiveSessionProbeResponsesWithoutTreatingRateLimitsAsExpired() {
+        assertEquals(CookieSessionProbeStatus.VALID, CookieSessionHealth.classifyProbeResponse(200, "", "<html>account settings</html>"))
+        assertEquals(CookieSessionProbeStatus.LOGIN_REQUIRED, CookieSessionHealth.classifyProbeResponse(302, "/accounts/login/", ""))
+        assertEquals(CookieSessionProbeStatus.CHALLENGE, CookieSessionHealth.classifyProbeResponse(403, "", "checkpoint_required"))
+        assertEquals(CookieSessionProbeStatus.INCONCLUSIVE, CookieSessionHealth.classifyProbeResponse(429, "", "rate limited"))
     }
 
     @Test
