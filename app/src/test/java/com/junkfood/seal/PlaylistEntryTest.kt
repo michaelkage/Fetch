@@ -12,6 +12,8 @@ class PlaylistEntryTest {
         assertEquals("Audio", PlaylistEntry(type = "audio").mediaKind())
         assertEquals("Video", PlaylistEntry(duration = 12.0).mediaKind())
         assertEquals("Photo", PlaylistEntry(ext = "webp").mediaKind())
+        assertEquals("Photo", PlaylistEntry(ext = "JPG").mediaKind())
+        assertEquals("Video", PlaylistEntry(videoExt = "mp4").mediaKind())
         assertEquals(
             "Video",
             PlaylistEntry(videoCodec = "avc1", audioCodec = "none").mediaKind(),
@@ -54,6 +56,16 @@ class PlaylistEntryTest {
         val photoWithAudio =
             PlaylistEntry(mediaType = "image", audioCodec = "aac")
         assertEquals("Photo · soundtrack", photoWithAudio.mediaLabel())
+        assertEquals(
+            true,
+            PlaylistEntry(formats = listOf(com.junkfood.seal.util.Format(acodec = "aac"))).hasSoundtrack(),
+        )
+        assertEquals(
+            "Video · soundtrack",
+            PlaylistEntry(
+                formats = listOf(com.junkfood.seal.util.Format(vcodec = "avc1", acodec = "aac")),
+            ).mediaLabel(),
+        )
     }
 
     @Test
