@@ -46,6 +46,7 @@ import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -140,6 +141,7 @@ private const val TAG = "DownloadPageV2"
 enum class Filter {
     All,
     Downloading,
+    Recovery,
     Canceled,
     Finished;
 
@@ -149,6 +151,7 @@ enum class Filter {
         when (this) {
             All -> stringResource(R.string.all)
             Downloading -> stringResource(R.string.status_downloading)
+            Recovery -> "Recovery"
             Canceled -> stringResource(R.string.status_canceled)
             Finished -> stringResource(R.string.status_completed)
         }
@@ -166,9 +169,8 @@ enum class Filter {
                     else -> false
                 }
             }
-            Canceled -> {
-                state is Error || state is Task.DownloadState.Canceled
-            }
+            Recovery -> state is Error || state is Task.DownloadState.Canceled
+            Canceled -> state is Task.DownloadState.Canceled
             Finished -> {
                 state is Completed
             }
@@ -387,6 +389,42 @@ private fun ActiveDownloadBar(
 }
 
 @Composable
+private fun RecoveryOverview(
+    failedCount: Int,
+    canceledCount: Int,
+    onRetryFailed: () -> Unit,
+) {
+    Card(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text("Download recovery", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "$failedCount failed · $canceledCount paused",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                when {
+                    failedCount > 0 ->
+                        "Review each failure for a reason and a suggested fix. Retry all failed items when you're ready."
+                    canceledCount > 0 ->
+                        "No failed downloads. Paused items can be resumed individually from their action menu."
+                    else -> "Nothing needs attention. Your download queue is clear."
+                },
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            if (failedCount > 0) {
+                FilledTonalButton(onClick = onRetryFailed) {
+                    Text("Retry all failed")
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private operator fun PaddingValues.plus(other: PaddingValues): PaddingValues {
     val layoutDirection = LocalLayoutDirection.current
     return PaddingValues(
@@ -417,6 +455,12 @@ fun DownloadPageImplV2(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val lazyListState = rememberLazyGridState()
+    val failedTasks =
+        taskDownloadStateMap.entries
+            .filter { (_, state) -> state.downloadState is Error }
+            .map { (task, _) -> task }
+    val pausedCount =
+        taskDownloadStateMap.values.count { it.downloadState is Task.DownloadState.Canceled }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     var selectedTask by remember { mutableStateOf<Task?>(null) }
@@ -535,6 +579,19 @@ fun DownloadPageImplV2(
                             PaddingValues(start = 20.dp, end = 20.dp, bottom = 80.dp),
                     horizontalArrangement = Arrangement.spacedBy(24.dp),
                 ) {
+                    if (activeFilter == Filter.Recovery) {
+                        item(key = "recovery-overview", span = { GridItemSpan(maxLineSpan) }) {
+                            RecoveryOverview(
+                                failedCount = failedTasks.size,
+                                canceledCount = pausedCount,
+                                onRetryFailed = {
+                                    failedTasks.forEach { task ->
+                                        onActionPost(task, UiAction.Resume)
+                                    }
+                                },
+                            )
+                        }
+                    }
                     if (filteredMap.isNotEmpty()) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             val videoCount =
@@ -603,7 +660,7 @@ fun DownloadPageImplV2(
                 }
             }
         }
-        if (filteredMap.isEmpty()) {
+        if (filteredMap.isEmpty() && activeFilter != Filter.Recovery) {
             Box(modifier = Modifier.fillMaxSize()) {
                 DownloadQueuePlaceholder(
                     modifier =
