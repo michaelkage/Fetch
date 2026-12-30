@@ -253,6 +253,24 @@ fun SheetContent(
             )
         }
 
+        if (downloadState is Error) {
+            item(key = "RecoveryGuidance") {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+                ) {
+                    Text("Why it stopped", style = MaterialTheme.typography.titleSmall)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        downloadState.recoveryMessage.ifBlank {
+                            "Fetch couldn't finish this download. Retry it or copy the error report for more detail."
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
         item {
             LazyRow(
                 modifier = Modifier.padding(top = 12.dp, bottom = 24.dp),
