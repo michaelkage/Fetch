@@ -204,7 +204,7 @@ data class PlaylistEntry(
 ) {
     fun hasSoundtrack(): Boolean =
         (!audioCodec.isNullOrBlank() && !audioCodec.equals("none", ignoreCase = true)) ||
-            !audioExt.isNullOrBlank() ||
+            (!audioExt.isNullOrBlank() && !audioExt.equals("none", ignoreCase = true)) ||
             formats.orEmpty().any(Format::containsAudio)
 
     fun mediaKind(): String =
@@ -215,7 +215,8 @@ data class PlaylistEntry(
             mediaType.equals("audio", ignoreCase = true) ||
                 type.equals("audio", ignoreCase = true) -> "Audio"
             (!videoCodec.isNullOrBlank() && !videoCodec.equals("none", ignoreCase = true)) ||
-                !videoExt.isNullOrBlank() || formats.orEmpty().any(Format::containsVideo) -> "Video"
+                (!videoExt.isNullOrBlank() && !videoExt.equals("none", ignoreCase = true)) ||
+                formats.orEmpty().any(Format::containsVideo) -> "Video"
             hasSoundtrack() -> "Audio"
             duration != null && duration > 0 -> "Video"
             else -> "Media"
