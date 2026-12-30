@@ -106,7 +106,7 @@ internal object CookieSessionHealth {
                 val cookiePath = cookie.path.ifBlank { "/" }
                 val matchesPath =
                     probePath.startsWith(cookiePath) &&
-                        (cookiePath == "/" || probePath.length == cookiePath.length ||
+                        (cookiePath == "/" || cookiePath.endsWith("/") || probePath.length == cookiePath.length ||
                             probePath.getOrNull(cookiePath.length) == '/')
                 matchesDomain && matchesPath && isActive && cookie.name.isNotBlank() && cookie.value.isNotBlank() &&
                     !cookie.name.contains('\r') && !cookie.name.contains('\n') &&
