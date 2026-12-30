@@ -390,7 +390,12 @@ private fun ActiveDownloadBar(
 @Composable
 private fun RecoveryOverview(
     failedCount: Int,
+    retryableCount: Int,
+    manualReviewCount: Int,
     canceledCount: Int,
+    activeRecoveryCount: Int,
+    recoveryProgress: List<Float>,
+    recentEvents: List<Pair<String, Task.RecoveryEvent>>,
     onRetryFailed: () -> Unit,
 ) {
     Card(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
@@ -405,18 +410,48 @@ private fun RecoveryOverview(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                when {
-                    failedCount > 0 ->
-                        "Review each failure for a reason and a suggested fix. Retry all failed items when you're ready."
-                    canceledCount > 0 ->
-                        "No failed downloads. Paused items can be resumed individually from their action menu."
-                    else -> "Nothing needs attention. Your download queue is clear."
-                },
+                "$retryableCount can be retried automatically · $manualReviewCount need attention first",
                 style = MaterialTheme.typography.bodyMedium,
             )
-            if (failedCount > 0) {
+            if (activeRecoveryCount > 0) {
+                Text(
+                    if (recoveryProgress.isEmpty()) "$activeRecoveryCount recovery attempts running"
+                    else "$activeRecoveryCount recovery attempts running · ${(recoveryProgress.average() * 100).toInt()}% average",
+                    style = MaterialTheme.typography.labelMedium,
+                )
+                if (recoveryProgress.isEmpty()) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                } else {
+                    LinearProgressIndicator(
+                        progress = { recoveryProgress.average().toFloat().coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+            Text(
+                when {
+                    retryableCount > 0 -> "Fetch will retry network interruptions and temporary server failures. Login, unavailable-content and unsupported-link failures stay out of Retry all."
+                    manualReviewCount > 0 -> "Open each item to see what needs fixing. You can still retry an individual item manually."
+                    canceledCount > 0 -> "No failed downloads. Paused items can be resumed individually from their action menu."
+                    else -> "Nothing needs attention. Your download queue is clear."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (recentEvents.isNotEmpty()) {
+                Text("Recent recovery history", style = MaterialTheme.typography.titleSmall)
+                recentEvents.forEach { (title, event) ->
+                    Text(
+                        "$title · ${event.action} ${event.result}${event.details.takeIf { it.isNotBlank() }?.let { " — $it" }.orEmpty()}",
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 2,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (retryableCount > 0) {
                 FilledTonalButton(onClick = onRetryFailed) {
-                    Text("Retry all failed")
+                    Text("Retry eligible failures")
                 }
             }
         }
@@ -454,12 +489,35 @@ fun DownloadPageImplV2(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val lazyListState = rememberLazyGridState()
-    val failedTasks =
-        taskDownloadStateMap.entries
-            .filter { (_, state) -> state.downloadState is Error }
+    val failedEntries =
+        taskDownloadStateMap.entries.filter { (_, state) -> state.downloadState is Error }
+    val failedTasks = failedEntries.map { (task, _) -> task }
+    val retryableTasks =
+        failedEntries.filter { (_, state) -> (state.downloadState as? Error)?.retryable == true }
             .map { (task, _) -> task }
+    val manualReviewCount = failedTasks.size - retryableTasks.size
     val pausedCount =
         taskDownloadStateMap.values.count { it.downloadState is Task.DownloadState.Canceled }
+    val activeRecoveryCount =
+        taskDownloadStateMap.values.count {
+            it.recoveryAttempts > 0 &&
+                (it.downloadState is Running || it.downloadState is FetchingInfo)
+        }
+    val recoveryProgress =
+        taskDownloadStateMap.values.mapNotNull { state ->
+            (state.downloadState as? Running)
+                ?.takeIf { state.recoveryAttempts > 0 && it.progress >= 0f }
+                ?.progress
+        }
+    val recentRecoveryEvents =
+        taskDownloadStateMap.entries
+            .flatMap { (task, state) ->
+                state.recoveryHistory.map { event ->
+                    (state.viewState.title.ifBlank { task.url }) to event
+                }
+            }
+            .sortedByDescending { it.second.timestampMillis }
+            .take(4)
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     var selectedTask by remember { mutableStateOf<Task?>(null) }
@@ -582,9 +640,14 @@ fun DownloadPageImplV2(
                         item(key = "recovery-overview", span = { GridItemSpan(maxLineSpan) }) {
                             RecoveryOverview(
                                 failedCount = failedTasks.size,
+                                retryableCount = retryableTasks.size,
+                                manualReviewCount = manualReviewCount,
                                 canceledCount = pausedCount,
+                                activeRecoveryCount = activeRecoveryCount,
+                                recoveryProgress = recoveryProgress,
+                                recentEvents = recentRecoveryEvents,
                                 onRetryFailed = {
-                                    failedTasks.forEach { task ->
+                                    retryableTasks.forEach { task ->
                                         onActionPost(task, UiAction.Resume)
                                     }
                                 },

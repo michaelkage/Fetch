@@ -20,6 +20,7 @@ import com.junkfood.seal.download.Task.RestartableAction.Download
 import com.junkfood.seal.download.Task.RestartableAction.FetchInfo
 import com.junkfood.seal.download.Task.TypeInfo
 import com.junkfood.seal.util.DownloadUtil
+import com.junkfood.seal.util.RecoveryRetryPolicy
 import com.junkfood.seal.util.FileUtil
 import com.junkfood.seal.util.NotificationUtil
 import com.junkfood.seal.util.PreferenceUtil
@@ -112,7 +113,16 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
             enqueueFromBackup()
 
             snapshotFlow
-                .map { it.filter { it.value.downloadState !is Completed } }
+                .map { states ->
+                    val active = states.filter { (_, state) -> state.downloadState !is Completed }
+                    val completedWithHistory =
+                        states.entries
+                            .filter { (_, state) -> state.downloadState is Completed && state.recoveryHistory.isNotEmpty() }
+                            .sortedBy { (task, _) -> task.timeCreated }
+                            .takeLast(25)
+                            .associate { it.key to it.value }
+                    active + completedWithHistory
+                }
                 .distinctUntilChanged()
                 .collect {
                     it.forEach { Log.d(TAG, it.value.viewState.title) }
@@ -124,7 +134,7 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
     private fun enqueueFromBackup() {
         val taskList =
             PreferenceUtil.decodeTaskListBackup()
-                .filter { it.value.downloadState !is Completed }
+                .filter { it.value.downloadState !is Completed || it.value.recoveryHistory.isNotEmpty() }
                 .mapValues { (_, state) ->
                     val preState = state.downloadState
                     val downloadState =
@@ -276,11 +286,13 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                             return@onFailure
                         }
                         val recoveryMessage = DownloadUtil.userFacingError(throwable, url)
+                        recordRecoveryEvent("Download", "Failed", recoveryMessage)
                         task.downloadState =
                             Error(
                                 throwable = throwable,
                                 action = FetchInfo,
                                 recoveryMessage = recoveryMessage,
+                                retryable = RecoveryRetryPolicy.isRetryable(throwable),
                             )
                         NotificationUtil.notifyError(
                             title = viewState.title,
@@ -335,6 +347,7 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                 }
                     .onSuccess { pathList ->
                         downloadState = Completed(pathList.firstOrNull())
+                        if (state.recoveryAttempts > 0) recordRecoveryEvent("Retry", "Completed", "The download finished successfully.")
 
                         val text =
                             appContext.getString(
@@ -363,11 +376,13 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                             return@onFailure
                         }
                         val recoveryMessage = DownloadUtil.userFacingError(throwable, url)
+                        recordRecoveryEvent("Download", "Failed", recoveryMessage)
                         downloadState =
                             Error(
                                 throwable = throwable,
                                 action = Download,
                                 recoveryMessage = recoveryMessage,
+                                retryable = RecoveryRetryPolicy.isRetryable(throwable),
                             )
                         NotificationUtil.notifyError(
                             title = viewState.title,
@@ -416,6 +431,7 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                 }
                     .onSuccess { pathList ->
                         downloadState = Completed(pathList.firstOrNull())
+                        if (state.recoveryAttempts > 0) recordRecoveryEvent("Retry", "Completed", "The download finished successfully.")
                         FileUtil.createIntentForOpeningFile(pathList.firstOrNull()).run {
                             NotificationUtil.finishNotification(
                                 notificationId = notificationId,
@@ -436,11 +452,13 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                     .onFailure { throwable ->
                         if (throwable is YoutubeDL.CanceledException) return@onFailure
                         val recoveryMessage = DownloadUtil.userFacingError(throwable, url)
+                        recordRecoveryEvent("Download", "Failed", recoveryMessage)
                         downloadState =
                             Error(
                                 throwable = throwable,
                                 action = Download,
                                 recoveryMessage = recoveryMessage,
+                                retryable = RecoveryRetryPolicy.isRetryable(throwable),
                             )
                         NotificationUtil.notifyError(
                             title = viewState.title,
@@ -491,16 +509,45 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
     private fun Task.restartImpl() {
         when (val preState = downloadState) {
             is DownloadState.Restartable -> {
-                downloadState =
+                val previous = state
+                val nextState =
                     when (preState.action) {
                         Download -> if (type is TypeInfo.DirectMedia) Idle else ReadyWithInfo
                         FetchInfo -> Idle
                     }
+                taskStateMap[this] =
+                    previous.copy(
+                        downloadState = nextState,
+                        recoveryAttempts = previous.recoveryAttempts + 1,
+                        recoveryHistory =
+                            (previous.recoveryHistory +
+                                Task.RecoveryEvent(
+                                    timestampMillis = System.currentTimeMillis(),
+                                    action = "Retry",
+                                    result = "Started",
+                                    details = "A retry was queued.",
+                                )).takeLast(20),
+                    )
             }
             else -> {
                 throw IllegalStateException()
             }
         }
+    }
+
+    private fun Task.recordRecoveryEvent(action: String, result: String, details: String = "") {
+        val previous = state
+        taskStateMap[this] =
+            previous.copy(
+                recoveryHistory =
+                    (previous.recoveryHistory +
+                        Task.RecoveryEvent(
+                            timestampMillis = System.currentTimeMillis(),
+                            action = action,
+                            result = result,
+                            details = details.take(240),
+                        )).takeLast(20),
+            )
     }
 
     /**
@@ -540,11 +587,13 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                             return@onFailure
                         }
                         val recoveryMessage = DownloadUtil.userFacingError(throwable, url)
+                        recordRecoveryEvent("Download", "Failed", recoveryMessage)
                         downloadState =
                             Error(
                                 throwable = throwable,
                                 action = Download,
                                 recoveryMessage = recoveryMessage,
+                                retryable = RecoveryRetryPolicy.isRetryable(throwable),
                             )
                         NotificationUtil.notifyError(
                             title = viewState.title,
@@ -556,6 +605,7 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                     }
                     .onSuccess {
                         downloadState = Completed(null)
+                        if (state.recoveryAttempts > 0) recordRecoveryEvent("Retry", "Completed", "The command finished successfully.")
 
                         val text = appContext.getString(R.string.status_completed)
 

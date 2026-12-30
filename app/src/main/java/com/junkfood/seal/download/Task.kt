@@ -56,10 +56,20 @@ data class Task(
     }
 
     @Serializable
+    data class RecoveryEvent(
+        val timestampMillis: Long,
+        val action: String,
+        val result: String,
+        val details: String = "",
+    )
+
+    @Serializable
     data class State(
         val downloadState: DownloadState,
         val videoInfo: VideoInfo?,
         val viewState: ViewState,
+        val recoveryAttempts: Int = 0,
+        val recoveryHistory: List<RecoveryEvent> = emptyList(),
     )
 
     @Serializable
@@ -106,6 +116,7 @@ data class Task(
             @Transient val throwable: Throwable = Throwable(),
             override val action: RestartableAction,
             val recoveryMessage: String = "",
+            val retryable: Boolean = false,
         ) : DownloadState, Restartable
 
         @Serializable data class Completed(val filePath: String?) : DownloadState
