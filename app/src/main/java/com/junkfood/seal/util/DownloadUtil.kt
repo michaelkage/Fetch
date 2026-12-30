@@ -338,9 +338,7 @@ object DownloadUtil {
                                     } else {
                                         val responseLength = body.contentLength()
                                         if (expectedSegmentBytes != null &&
-                                            !MediaDownloadIntegrity.parseContentRange(
-                                                response.header("Content-Range")
-                                            )!!.matchesBodyLength(responseLength)
+                                            responseLength != expectedSegmentBytes
                                         ) {
                                             throw IOException("The media server returned an inconsistent partial response. Fetch kept the partial file so it can resume.")
                                         }
