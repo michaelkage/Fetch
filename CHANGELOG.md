@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Live cookie-session checks with distinct accepted, login-required, challenge and inconclusive results.
 - Server-provided SHA-256 / MD5 verification and clearer interrupted-download recovery diagnostics.
 - Manual release dispatch can build, sign, verify and publish a tag-matched GitHub Release from the selected commit.
+- A dedicated Recovery filter groups failed and paused downloads, offers a one-tap retry for all failed items, and preserves user-facing failure guidance across queue backup restoration.
 
 ### Notable changes from v1.13
 
