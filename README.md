@@ -20,7 +20,7 @@ Fetch does not maintain a short, hardcoded allow-list. A small platform router r
 
 Known upstream extractors include YouTube, TikTok, Instagram, Facebook, Pinterest and Snapchat Spotlight. Snapchat Spotlight has had recent upstream extraction regressions, so Fetch includes a native fallback for public Spotlight and shared Snap links. Snapchat Stories, private Snaps, private accounts and friends-only content are not supported. No extractor can guarantee access to content that is DRM-protected, login-gated, region-restricted, expired or otherwise inaccessible to the account/device.
 
-For login-protected posts, use the cookie settings in Fetch only for accounts and content you are authorized to access. Fetch checks cookie expiry and gives platform-specific refresh guidance when a download reports an authentication failure. Saved cookies do not prove that a session remains valid. Never share exported cookies.
+For login-protected posts, use the cookie settings in Fetch only for accounts and content you are authorized to access. Fetch checks cookie expiry and looks for recognised platform login-cookie markers without exposing their values. When a download reports an authentication failure, it gives step-by-step guidance to reopen the cookie login page for the affected platform. A recognised marker is only a clue and does not prove that the platform still accepts the session. Never share exported cookies.
 
 ## TikTok photo posts
 
