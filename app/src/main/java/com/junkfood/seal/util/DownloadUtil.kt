@@ -220,6 +220,7 @@ object DownloadUtil {
                         .take(12)
                         .joinToString("") { "%02x".format(it) }
                 val temporary = File(directory, ".fetch_$identity.part")
+                val validatorFile = File(directory, ".fetch_$identity.validator")
                 val legacySuffix = taskId.hashCode().toString().replace("-", "")
                 val legacyPartial = File(directory, ".fetch_$legacySuffix.part")
                 if (!temporary.exists() && legacyPartial.isFile) {
@@ -282,7 +283,12 @@ object DownloadUtil {
                                 "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 Chrome/121.0.0.0 Mobile Safari/537.36",
                             )
                             .header("Referer", referer)
-                    if (offset > 0L) requestBuilder.header("Range", "bytes=$offset-")
+                    if (offset > 0L) {
+                        requestBuilder.header("Range", "bytes=$offset-")
+                        ResumeValidatorStore.read(validatorFile)?.ifRangeValue()?.let {
+                            requestBuilder.header("If-Range", it)
+                        }
+                    }
                     cookies?.let { requestBuilder.header("Cookie", it) }
 
                     val call = directMediaClient.newCall(requestBuilder.build())
@@ -293,18 +299,37 @@ object DownloadUtil {
                             if (response.code == 206 && offset == 0L) {
                                 // A partial response without a Range request is not a complete file.
                                 temporary.delete()
+                                validatorFile.delete()
                                 restartFromZero = true
                             } else if (response.code == 416 && offset > 0L) {
                                 // The partial is stale or no longer matches the remote object.
                                 temporary.delete()
+                                validatorFile.delete()
                                 restartFromZero = true
                             } else if (!response.isSuccessful) {
                                 throw IOException("Media server returned HTTP " + response.code + ".")
                             } else {
                                 val append = offset > 0L && response.code == 206
+                                val savedValidator = ResumeValidatorStore.read(validatorFile)
+                                val responseValidator = ResumeValidatorStore.fromHeaders(
+                                    response.header("ETag"),
+                                    response.header("Last-Modified"),
+                                )
+                                if (append && savedValidator != null &&
+                                    !savedValidator.matches(
+                                        response.header("ETag"),
+                                        response.header("Last-Modified"),
+                                    )
+                                ) {
+                                    temporary.delete()
+                                    validatorFile.delete()
+                                    restartFromZero = true
+                                } else if (!append) {
+                                    ResumeValidatorStore.write(validatorFile, responseValidator)
+                                }
                                 var expectedTotalBytes: Long? = null
                                 var expectedSegmentBytes: Long? = null
-                                if (append) {
+                                if (append && !restartFromZero) {
                                     val range =
                                         MediaDownloadIntegrity.parseContentRange(
                                             response.header("Content-Range")
@@ -411,6 +436,7 @@ object DownloadUtil {
                                         }
                                         FileUtil.scanDownloadDirectoryToMediaLibrary(directory.absolutePath)
                                         completedPath = finalTarget.absolutePath
+                                        validatorFile.delete()
                                     }
                                 }
                             }
@@ -428,6 +454,7 @@ object DownloadUtil {
                         }
                         if (failure is InvalidMediaRangeException) {
                             temporary.delete()
+                            validatorFile.delete()
                             if (attempt == 2) throw failure
                             Thread.sleep(500L * (attempt + 1))
                             continue
