@@ -287,7 +287,8 @@ data class PlaylistEntry(
                 !value.startsWith("http://", ignoreCase = true)
             ) return
             val uri = runCatching { java.net.URI(value) }.getOrNull() ?: return
-            if (uri.host.isNullOrBlank() || uri.userInfo != null || uri.scheme?.lowercase() !in setOf("http", "https")) return
+            val scheme = uri.scheme?.lowercase()
+            if (uri.host.isNullOrBlank() || uri.userInfo != null || (scheme != "http" && scheme != "https")) return
             add(
                 PlaylistMediaCandidate(
                     url = value,
