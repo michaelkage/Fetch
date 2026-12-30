@@ -86,7 +86,9 @@ internal object MediaDownloadIntegrity {
                 ?: parseSha256(digest, structured = false)
         val md5 = parseMd5(contentMd5)
         val hasSupportedHeader =
-            !contentDigest.isNullOrBlank() || !digest.isNullOrBlank() || !contentMd5.isNullOrBlank()
+            contentDigest.orEmpty().contains("sha-256=", ignoreCase = true) ||
+                digest.orEmpty().contains("sha-256=", ignoreCase = true) ||
+                !contentMd5.isNullOrBlank()
         val expected = sha256?.let { "SHA-256" to it } ?: md5?.let { "MD5" to it }
             ?: return if (hasSupportedHeader) DigestVerification.MALFORMED else DigestVerification.NOT_PROVIDED
         val actual =
