@@ -17,6 +17,9 @@ class MediaDownloadIntegrityTest {
         assertEquals(1000L, range.total)
         assertEquals(100L, range.length)
         assertTrue(range.matchesResumeOffset(100L))
+        assertTrue(range.matchesBodyLength(100L))
+        assertFalse(range.matchesBodyLength(99L))
+        assertFalse(range.matchesBodyLength(101L))
         assertFalse(range.matchesResumeOffset(99L))
     }
 
