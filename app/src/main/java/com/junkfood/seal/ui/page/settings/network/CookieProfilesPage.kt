@@ -300,6 +300,24 @@ fun CookieProfilePage(
                                 else if (hasActiveCookies) MaterialTheme.colorScheme.onSurfaceVariant
                                 else MaterialTheme.colorScheme.error,
                         )
+                        val loginUrl = CookieSessionHealth.loginUrl(health.platform)
+                        if (loginUrl != null) {
+                            TextButtonWithIcon(
+                                onClick = {
+                                    val profile =
+                                        cookies.firstOrNull { it.url.contains(loginUrl.substringAfter("://").substringBefore('/'), ignoreCase = true) }
+                                            ?: CookieProfile(
+                                                id = CookiesViewModel.NEW_PROFILE_ID,
+                                                url = loginUrl,
+                                                content = "",
+                                            )
+                                    cookiesViewModel.setEditingProfile(profile)
+                                    showEditDialog = true
+                                },
+                                icon = Icons.Outlined.GeneratingTokens,
+                                text = "Refresh ${health.platform} login",
+                            )
+                        }
                     }
                     Text(
                         text = "Fetch checks expiry and looks for recognised login cookie names without displaying or exporting their values. A session marker is only a clue, not proof that the platform still accepts the login. If a download reports an authentication error, open Settings → Cookies → Generate new cookies, sign in to the affected platform, return to Fetch and retry.",
