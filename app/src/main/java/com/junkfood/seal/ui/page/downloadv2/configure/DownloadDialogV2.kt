@@ -115,7 +115,7 @@ import com.junkfood.seal.ui.page.settings.command.CommandTemplateDialog
 import com.junkfood.seal.ui.page.settings.format.AudioQuickSettingsDialog
 import com.junkfood.seal.ui.page.settings.format.VideoQuickSettingsDialog
 import com.junkfood.seal.ui.page.settings.network.CookiesQuickSettingsDialog
-import com.junkfood.seal.ui.theme.SealTheme
+import com.junkfood.seal.ui.theme.FetchTheme
 import com.junkfood.seal.util.AUDIO_CONVERSION_FORMAT
 import com.junkfood.seal.util.AUDIO_CONVERT
 import com.junkfood.seal.util.AUDIO_FORMAT
@@ -483,7 +483,7 @@ fun FormatPage(
 @Preview(name = "Light", uiMode = Configuration.UI_MODE_NIGHT_NO)*/
 @Composable
 private fun ConfigurePagePreview() {
-    SealTheme() {
+    FetchTheme() {
         SealModalBottomSheet(
             sheetState =
                 with(LocalDensity.current) {

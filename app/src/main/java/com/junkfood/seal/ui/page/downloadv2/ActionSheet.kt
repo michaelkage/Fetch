@@ -67,7 +67,7 @@ import com.junkfood.seal.ui.component.ActionSheetPrimaryButton
 import com.junkfood.seal.ui.component.SealModalBottomSheet
 import com.junkfood.seal.ui.page.downloadv2.configure.PreferencesMock
 import com.junkfood.seal.ui.theme.ErrorTonalPalettes
-import com.junkfood.seal.ui.theme.SealTheme
+import com.junkfood.seal.ui.theme.FetchTheme
 import com.junkfood.seal.util.Format
 import com.junkfood.seal.util.toBitrateText
 import com.junkfood.seal.util.toDurationText
@@ -427,7 +427,7 @@ private fun SheetPreview() {
             audioOnlyFormats = listOf(Format(acodec = "mp4a", abr = 129.0, fileSize = 114514.0)),
         )
 
-    SealTheme {
+    FetchTheme {
         Surface() {
             SealModalBottomSheet(
                 contentPadding = PaddingValues(),

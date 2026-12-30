@@ -30,7 +30,7 @@ import com.junkfood.seal.database.backup.BackupUtil.BackupType
 import com.junkfood.seal.ui.component.DialogSubtitle
 import com.junkfood.seal.ui.component.SealDialog
 import com.junkfood.seal.ui.component.SingleSelectChip
-import com.junkfood.seal.ui.theme.SealTheme
+import com.junkfood.seal.ui.theme.FetchTheme
 
 @Composable
 fun ExportDialog(
@@ -195,11 +195,11 @@ fun ImportDialog(
 @Preview(locale = "ja")
 @Composable
 private fun PreviewExport() {
-    SealTheme { ExportDialog() { _, _ -> } }
+    FetchTheme { ExportDialog() { _, _ -> } }
 }
 
 @Preview(uiMode = Configuration.UI_MODE_NIGHT_YES, name = "Dark")
 @Composable
 private fun PreviewImport() {
-    SealTheme { ImportDialog() { _ -> } }
+    FetchTheme { ImportDialog() { _ -> } }
 }

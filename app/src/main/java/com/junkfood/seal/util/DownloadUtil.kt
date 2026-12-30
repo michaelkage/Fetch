@@ -475,7 +475,7 @@ object DownloadUtil {
                         }
                         if (completedPath != null) break
                     } catch (failure: Throwable) {
-                        if (failure is CancellationException || call.isCanceled) {
+                        if (failure is CancellationException || call.isCanceled()) {
                             throw CancellationException("The media download was cancelled.")
                         }
                         if (failure is InvalidMediaRangeException) {

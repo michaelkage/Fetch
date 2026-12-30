@@ -26,7 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.junkfood.seal.R
-import com.junkfood.seal.ui.theme.SealTheme
+import com.junkfood.seal.ui.theme.FetchTheme
 
 @Composable
 fun SealSearchBar(
@@ -81,7 +81,7 @@ fun SealSearchBar(
 @Composable
 private fun SearchBarPreview() {
     var text by remember { mutableStateOf("") }
-    SealTheme {
+    FetchTheme {
         Surface {
             SealSearchBar(
                 text = text,

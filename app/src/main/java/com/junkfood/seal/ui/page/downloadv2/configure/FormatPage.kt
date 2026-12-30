@@ -92,7 +92,7 @@ import com.junkfood.seal.ui.component.VideoFilterChip
 import com.junkfood.seal.ui.page.download.VideoClipDialog
 import com.junkfood.seal.ui.page.download.VideoSelectionSlider
 import com.junkfood.seal.ui.page.settings.general.DialogCheckBoxItem
-import com.junkfood.seal.ui.theme.SealTheme
+import com.junkfood.seal.ui.theme.FetchTheme
 import com.junkfood.seal.ui.theme.generateLabelColor
 import com.junkfood.seal.util.EXTRACT_AUDIO
 import com.junkfood.seal.util.Format
@@ -270,7 +270,7 @@ fun FormatPagePreview() {
                 },
             duration = 180.0,
         )
-    SealTheme {
+    FetchTheme {
         FormatPageImpl(
             videoInfo = videoInfo,
             isClippingAvailable = true,
@@ -991,7 +991,7 @@ private fun SubtitleSelectionDialogPreview() {
         put("ja", listOf(SubtitleFormat(ext = "ass", url = "", name = "Japanese")))
     }
 
-    SealTheme {
+    FetchTheme {
         SubtitleSelectionDialog(
             suggestedSubtitles = subMap,
             autoCaptions = captionsMap,

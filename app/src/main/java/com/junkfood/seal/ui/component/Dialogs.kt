@@ -39,7 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.junkfood.seal.R
 import com.junkfood.seal.ui.theme.FixedAccentColors
-import com.junkfood.seal.ui.theme.SealTheme
+import com.junkfood.seal.ui.theme.FetchTheme
 
 private val DialogVerticalPadding = PaddingValues(vertical = 24.dp)
 private val IconPadding = PaddingValues(bottom = 16.dp)
@@ -190,7 +190,7 @@ fun SealDialogButtonVariant(
 @Preview(name = "light", uiMode = Configuration.UI_MODE_NIGHT_NO)
 @Composable
 private fun ButtonVariantPreview() {
-    SealTheme {
+    FetchTheme {
         SealDialogVariant(
             onDismissRequest = {},
             modifier = Modifier,
