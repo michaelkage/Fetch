@@ -275,13 +275,19 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                         if (throwable is YoutubeDL.CanceledException) {
                             return@onFailure
                         }
-                        task.downloadState = Error(throwable = throwable, action = FetchInfo)
+                        val recoveryMessage = DownloadUtil.userFacingError(throwable, url)
+                        task.downloadState =
+                            Error(
+                                throwable = throwable,
+                                action = FetchInfo,
+                                recoveryMessage = recoveryMessage,
+                            )
                         NotificationUtil.notifyError(
                             title = viewState.title,
                             textId = R.string.download_error_msg,
                             notificationId = notificationId,
                             report = throwable.stackTraceToString(),
-                            message = DownloadUtil.userFacingError(throwable, url),
+                            message = recoveryMessage,
                         )
                     }
             }
@@ -356,13 +362,19 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                         if (throwable is YoutubeDL.CanceledException) {
                             return@onFailure
                         }
-                        downloadState = Error(throwable = throwable, action = Download)
+                        val recoveryMessage = DownloadUtil.userFacingError(throwable, url)
+                        downloadState =
+                            Error(
+                                throwable = throwable,
+                                action = Download,
+                                recoveryMessage = recoveryMessage,
+                            )
                         NotificationUtil.notifyError(
                             title = viewState.title,
                             textId = R.string.download_error_msg,
                             notificationId = notificationId,
                             report = throwable.stackTraceToString(),
-                            message = DownloadUtil.userFacingError(throwable, url),
+                            message = recoveryMessage,
                         )
                     }
             }
@@ -423,13 +435,19 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                     }
                     .onFailure { throwable ->
                         if (throwable is YoutubeDL.CanceledException) return@onFailure
-                        downloadState = Error(throwable = throwable, action = Download)
+                        val recoveryMessage = DownloadUtil.userFacingError(throwable, url)
+                        downloadState =
+                            Error(
+                                throwable = throwable,
+                                action = Download,
+                                recoveryMessage = recoveryMessage,
+                            )
                         NotificationUtil.notifyError(
                             title = viewState.title,
                             textId = R.string.download_error_msg,
                             notificationId = notificationId,
                             report = throwable.stackTraceToString(),
-                            message = DownloadUtil.userFacingError(throwable, url),
+                            message = recoveryMessage,
                         )
                     }
             }
@@ -521,12 +539,19 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                         if (throwable is YoutubeDL.CanceledException) {
                             return@onFailure
                         }
-                        downloadState = Error(throwable = throwable, action = Download)
+                        val recoveryMessage = DownloadUtil.userFacingError(throwable, url)
+                        downloadState =
+                            Error(
+                                throwable = throwable,
+                                action = Download,
+                                recoveryMessage = recoveryMessage,
+                            )
                         NotificationUtil.notifyError(
                             title = viewState.title,
                             textId = R.string.fetch_info_error_msg,
                             notificationId = notificationId,
                             report = throwable.stackTraceToString(),
+                            message = recoveryMessage,
                         )
                     }
                     .onSuccess {
