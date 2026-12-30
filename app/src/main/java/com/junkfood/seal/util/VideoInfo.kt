@@ -198,9 +198,14 @@ data class PlaylistEntry(
     val ext: String? = null,
     @SerialName("vcodec") val videoCodec: String? = null,
     @SerialName("acodec") val audioCodec: String? = null,
+    val formats: List<Format>? = null,
+    @SerialName("audio_ext") val audioExt: String? = null,
+    @SerialName("video_ext") val videoExt: String? = null,
 ) {
     fun hasSoundtrack(): Boolean =
-        audioCodec != null && !audioCodec.equals("none", ignoreCase = true)
+        (!audioCodec.isNullOrBlank() && !audioCodec.equals("none", ignoreCase = true)) ||
+            !audioExt.isNullOrBlank() ||
+            formats.orEmpty().any(Format::containsAudio)
 
     fun mediaKind(): String =
         when {
@@ -209,7 +214,8 @@ data class PlaylistEntry(
                 ext?.lowercase() in setOf("jpg", "jpeg", "png", "webp", "gif", "avif", "heic") -> "Photo"
             mediaType.equals("audio", ignoreCase = true) ||
                 type.equals("audio", ignoreCase = true) -> "Audio"
-            videoCodec != null && !videoCodec.equals("none", ignoreCase = true) -> "Video"
+            (!videoCodec.isNullOrBlank() && !videoCodec.equals("none", ignoreCase = true)) ||
+                !videoExt.isNullOrBlank() || formats.orEmpty().any(Format::containsVideo) -> "Video"
             hasSoundtrack() -> "Audio"
             duration != null && duration > 0 -> "Video"
             else -> "Media"
