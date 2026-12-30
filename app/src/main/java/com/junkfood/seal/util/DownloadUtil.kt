@@ -260,6 +260,7 @@ object DownloadUtil {
                         ?: legacyTarget.takeIf { it.isFile && it.length() > 0L }
                 if (completedTarget != null) {
                     temporary.delete()
+                    validatorFile.delete()
                     legacyPartial.delete()
                     return@withContext Result.success(listOf(completedTarget.absolutePath))
                 }
