@@ -316,7 +316,7 @@ data class PlaylistEntry(
                 url,
                 directKind,
                 directExtension,
-                null,
+                formatId,
                 hasAudio = hasSoundtrack() || directKind == "Audio",
                 hasVideo = directKind == "Video",
                 width = width,
