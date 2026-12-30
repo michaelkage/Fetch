@@ -126,6 +126,8 @@ fun CookieProfilePage(
     val view = LocalView.current
 
     var cookieList by remember { mutableStateOf(listOf<Cookie>()) }
+    var sessionProbeResults by remember { mutableStateOf<Map<String, CookieSessionProbeResult>>(emptyMap()) }
+    var probingPlatforms by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     var shouldUpdateCookies by remember { mutableStateOf(false) }
 
@@ -289,17 +291,50 @@ fun CookieProfilePage(
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     CookieSessionHealth.inspect(cookieList).forEach { health ->
+                        val probe = sessionProbeResults[health.platform]
                         val hasSessionMarker = health.activeSessionMarkers > 0
                         val hasActiveCookies = health.activeCookies > 0
                         Text(
-                            text = "${health.platform} · ${health.status}",
+                            text = probe?.let { "${health.platform} · ${it.status.label}" }
+                                ?: "${health.platform} · ${health.status}",
                             modifier = Modifier.padding(top = 6.dp),
                             style = MaterialTheme.typography.bodySmall,
                             color =
-                                if (hasSessionMarker) MaterialTheme.colorScheme.primary
-                                else if (hasActiveCookies) MaterialTheme.colorScheme.onSurfaceVariant
-                                else MaterialTheme.colorScheme.error,
+                                when (probe?.status) {
+                                    CookieSessionProbeStatus.VALID -> MaterialTheme.colorScheme.primary
+                                    CookieSessionProbeStatus.LOGIN_REQUIRED,
+                                    CookieSessionProbeStatus.NO_COOKIES -> MaterialTheme.colorScheme.error
+                                    CookieSessionProbeStatus.CHALLENGE,
+                                    CookieSessionProbeStatus.INCONCLUSIVE,
+                                    null ->
+                                        if (hasSessionMarker) MaterialTheme.colorScheme.primary
+                                        else if (hasActiveCookies) MaterialTheme.colorScheme.onSurfaceVariant
+                                        else MaterialTheme.colorScheme.error
+                                },
                         )
+                        if (probingPlatforms.contains(health.platform)) {
+                            Text(
+                                text = "Checking login…",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        } else {
+                            TextButtonWithIcon(
+                                onClick = {
+                                    probingPlatforms = probingPlatforms + health.platform
+                                    scope.launch {
+                                        val result =
+                                            withContext(Dispatchers.IO) {
+                                                CookieSessionHealth.probe(health.platform, cookieList)
+                                            }
+                                        sessionProbeResults = sessionProbeResults + (health.platform to result)
+                                        probingPlatforms = probingPlatforms - health.platform
+                                    }
+                                },
+                                icon = Icons.Outlined.Cookie,
+                                text = "Check login",
+                            )
+                        }
                         val loginUrl = CookieSessionHealth.loginUrl(health.platform)
                         if (loginUrl != null) {
                             TextButtonWithIcon(
