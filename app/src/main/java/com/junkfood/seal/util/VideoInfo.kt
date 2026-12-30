@@ -210,10 +210,14 @@ data class PlaylistEntry(
     fun mediaKind(): String =
         when {
             mediaType.equals("image", ignoreCase = true) ||
+                mediaType.equals("photo", ignoreCase = true) ||
                 type.equals("image", ignoreCase = true) ||
+                type.equals("photo", ignoreCase = true) ||
                 ext?.lowercase() in setOf("jpg", "jpeg", "png", "webp", "gif", "avif", "heic") -> "Photo"
             mediaType.equals("audio", ignoreCase = true) ||
                 type.equals("audio", ignoreCase = true) -> "Audio"
+            mediaType.equals("video", ignoreCase = true) ||
+                type.equals("video", ignoreCase = true) -> "Video"
             (!videoCodec.isNullOrBlank() && !videoCodec.equals("none", ignoreCase = true)) ||
                 (!videoExt.isNullOrBlank() && !videoExt.equals("none", ignoreCase = true)) ||
                 formats.orEmpty().any(Format::containsVideo) -> "Video"
