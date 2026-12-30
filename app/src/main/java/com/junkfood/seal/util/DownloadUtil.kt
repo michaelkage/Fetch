@@ -423,10 +423,31 @@ object DownloadUtil {
                                                 totalBytes.takeIf { it > 0L },
                                             )
                                         ) {
-                                            if (completedBytes == 0L) {
+                                            val diagnostic =
+                                                MediaDownloadIntegrity.inspectPartial(
+                                                    completedBytes,
+                                                    totalBytes.takeIf { it > 0L },
+                                                )
+                                            if (diagnostic.state == PartialDownloadState.EMPTY) {
                                                 throw IOException("The downloaded file was empty.")
                                             }
-                                            throw IOException("The media download was interrupted. Fetch kept the partial file so it can resume.")
+                                            throw IOException("The media download was interrupted. ${diagnostic.message} Fetch kept the partial file so it can resume.")
+                                        }
+                                        if (!append) {
+                                            when (
+                                                MediaDownloadIntegrity.verifyFileDigest(
+                                                    temporary,
+                                                    response.header("Content-Digest"),
+                                                    response.header("Digest"),
+                                                    response.header("Content-MD5"),
+                                                )
+                                            ) {
+                                                DigestVerification.MISMATCH ->
+                                                    throw InvalidMediaRangeException("The downloaded media failed the server's checksum. Fetch discarded the damaged copy and will retry.")
+                                                DigestVerification.MALFORMED ->
+                                                    throw InvalidMediaRangeException("The media server supplied an invalid checksum. Fetch discarded the unverified copy.")
+                                                else -> Unit
+                                            }
                                         }
                                         if (finalTarget.exists() && !finalTarget.delete()) {
                                             throw IOException("Fetch could not replace an existing file.")
