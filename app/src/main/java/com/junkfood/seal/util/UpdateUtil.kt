@@ -120,6 +120,9 @@ object UpdateUtil {
 
     private fun Context.getPartialApk(): File = File(getLatestApk().parentFile, "latest.apk.part")
 
+    private fun Context.getPartialApkValidator(): File =
+        File(getPartialApk().parentFile, "latest.apk.part.validator")
+
     fun installLatestApk(context: Context = App.context) =
         context.run {
             runCatching {
@@ -161,6 +164,7 @@ object UpdateUtil {
             val asset = selectApkAsset(release)
             val target = context.getLatestApk()
             val partial = context.getPartialApk()
+            val validatorFile = context.getPartialApkValidator()
 
             if (target.isFile && runCatching { verifyApk(context, target) }.isSuccess) {
                 val installedVersion = target.versionName(context).toVersion()
@@ -184,16 +188,23 @@ object UpdateUtil {
                         offset = 0L
                     }
                     val requestBuilder = Request.Builder().url(url)
-                    if (offset > 0L) requestBuilder.header("Range", "bytes=$offset-")
+                    if (offset > 0L) {
+                        requestBuilder.header("Range", "bytes=$offset-")
+                        ResumeValidatorStore.read(validatorFile)?.ifRangeValue()?.let {
+                            requestBuilder.header("If-Range", it)
+                        }
+                    }
 
                     try {
                         client.newCall(requestBuilder.build()).execute().use { response ->
                             if (response.code == 206 && offset == 0L) {
                                 partial.delete()
+                                validatorFile.delete()
                                 throw IOException("GitHub returned partial APK content without a resume request.")
                             }
                             if (response.code == 416 && offset > 0L) {
                                 partial.delete()
+                                validatorFile.delete()
                                 throw IOException("The saved APK fragment is no longer valid; restarting the download.")
                             }
                             if (!response.isSuccessful) {
@@ -201,6 +212,23 @@ object UpdateUtil {
                             }
 
                             val append = offset > 0L && response.code == 206
+                            val savedValidator = ResumeValidatorStore.read(validatorFile)
+                            val responseValidator = ResumeValidatorStore.fromHeaders(
+                                response.header("ETag"),
+                                response.header("Last-Modified"),
+                            )
+                            if (append && savedValidator != null &&
+                                !savedValidator.matches(
+                                    response.header("ETag"),
+                                    response.header("Last-Modified"),
+                                )
+                            ) {
+                                partial.delete()
+                                validatorFile.delete()
+                                throw IOException("GitHub's APK changed during download; restarting safely.")
+                            } else if (!append) {
+                                ResumeValidatorStore.write(validatorFile, responseValidator)
+                            }
                             var expectedTotalBytes: Long? = null
                             var expectedSegmentBytes: Long? = null
                             if (append) {
