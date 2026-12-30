@@ -410,7 +410,7 @@ private fun RecoveryOverview(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                "$retryableCount can be retried automatically · $manualReviewCount need attention first",
+                "$retryableCount safe to retry in bulk · $manualReviewCount need attention first",
                 style = MaterialTheme.typography.bodyMedium,
             )
             if (activeRecoveryCount > 0) {
@@ -430,7 +430,7 @@ private fun RecoveryOverview(
             }
             Text(
                 when {
-                    retryableCount > 0 -> "Fetch will retry network interruptions and temporary server failures. Login, unavailable-content and unsupported-link failures stay out of Retry all."
+                    retryableCount > 0 -> "Retry all includes only network interruptions and temporary server failures. Login, unavailable-content and unsupported-link failures stay out until you review them."
                     manualReviewCount > 0 -> "Open each item to see what needs fixing. You can still retry an individual item manually."
                     canceledCount > 0 -> "No failed downloads. Paused items can be resumed individually from their action menu."
                     else -> "Nothing needs attention. Your download queue is clear."
