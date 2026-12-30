@@ -38,6 +38,14 @@ class MediaDownloadIntegrityTest {
     }
 
     @Test
+    fun acceptsUnknownContentLengthButRejectsKnownMismatch() {
+        assertTrue(MediaDownloadIntegrity.isReportedBodyLengthConsistent(-1L, 100L))
+        assertTrue(MediaDownloadIntegrity.isReportedBodyLengthConsistent(100L, 100L))
+        assertFalse(MediaDownloadIntegrity.isReportedBodyLengthConsistent(99L, 100L))
+        assertFalse(MediaDownloadIntegrity.isReportedBodyLengthConsistent(101L, 100L))
+    }
+
+    @Test
     fun checksExpectedFileLength() {
         assertTrue(MediaDownloadIntegrity.isComplete(1000L, 1000L))
         assertFalse(MediaDownloadIntegrity.isComplete(999L, 1000L))
