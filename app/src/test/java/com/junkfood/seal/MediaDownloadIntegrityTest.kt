@@ -52,4 +52,48 @@ class MediaDownloadIntegrityTest {
         assertTrue(MediaDownloadIntegrity.isComplete(1000L, null))
         assertFalse(MediaDownloadIntegrity.isComplete(0L, null))
     }
+    @Test
+    fun verifiesServerProvidedSha256AndMd5Digests() {
+        val file = java.io.File.createTempFile("fetch-integrity", ".bin")
+        try {
+            file.writeText("hello")
+            assertEquals(
+                com.junkfood.seal.util.DigestVerification.VERIFIED,
+                MediaDownloadIntegrity.verifyFileDigest(
+                    file,
+                    "sha-256=:LPJNul+wow4m6DsqxbninhsWHlwfp0JecwQzYpOLmCQ=:",
+                    null,
+                    null,
+                ),
+            )
+            assertEquals(
+                com.junkfood.seal.util.DigestVerification.VERIFIED,
+                MediaDownloadIntegrity.verifyFileDigest(file, null, null, "XUFAKrxLKna5cZ2REBfFkg=="),
+            )
+            assertEquals(
+                com.junkfood.seal.util.DigestVerification.MISMATCH,
+                MediaDownloadIntegrity.verifyFileDigest(file, null, "sha-256=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", null),
+            )
+            assertEquals(
+                com.junkfood.seal.util.DigestVerification.MALFORMED,
+                MediaDownloadIntegrity.verifyFileDigest(file, null, "sha-256=not-base64", null),
+            )
+            assertEquals(
+                com.junkfood.seal.util.DigestVerification.NOT_PROVIDED,
+                MediaDownloadIntegrity.verifyFileDigest(file, null, null, null),
+            )
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun diagnosesPartialDownloadRecoveryStates() {
+        assertEquals(com.junkfood.seal.util.PartialDownloadState.EMPTY, MediaDownloadIntegrity.inspectPartial(0L, 100L).state)
+        assertEquals(com.junkfood.seal.util.PartialDownloadState.IN_PROGRESS, MediaDownloadIntegrity.inspectPartial(40L, 100L).state)
+        assertEquals(com.junkfood.seal.util.PartialDownloadState.COMPLETE, MediaDownloadIntegrity.inspectPartial(100L, 100L).state)
+        assertEquals(com.junkfood.seal.util.PartialDownloadState.OVERSIZED, MediaDownloadIntegrity.inspectPartial(101L, 100L).state)
+        assertEquals(com.junkfood.seal.util.PartialDownloadState.UNKNOWN_TOTAL, MediaDownloadIntegrity.inspectPartial(40L, null).state)
+    }
+
 }
