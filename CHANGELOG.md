@@ -12,7 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Live cookie-session checks with distinct accepted, login-required, challenge and inconclusive results.
 - Server-provided SHA-256 / MD5 verification and clearer interrupted-download recovery diagnostics.
 - Manual release dispatch can build, sign, verify and publish a tag-matched GitHub Release from the selected commit.
-- A dedicated Recovery filter groups failed and paused downloads, offers a one-tap retry for all failed items, and preserves user-facing failure guidance across queue backup restoration.
+- Recovery Centre history records retry starts, failures and completions, preserves recent completed recovery records through queue backup restoration, displays live retry progress, and bulk-retries only known transient failures.
+- Social carousel entries retain individual stream resolution, bitrate, size and format labels; direct stream URL validation rejects credential-bearing and non-HTTP URLs.
+- Cookie probes detect login forms as well as redirects, distinguish verification challenges from rate limits/server errors, and show platform-specific recovery instructions.
 
 ### Notable changes from v1.13
 
