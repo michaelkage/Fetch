@@ -1,0 +1,36 @@
+package com.junkfood.seal.util
+
+/**
+ * Parsed HTTP byte range metadata used to decide whether a partial file can be resumed safely.
+ */
+internal data class MediaByteRange(
+    val start: Long,
+    val endInclusive: Long,
+    val total: Long,
+) {
+    val length: Long
+        get() = endInclusive - start + 1L
+
+    fun matchesResumeOffset(offset: Long): Boolean =
+        offset > 0L &&
+            start == offset &&
+            endInclusive >= start &&
+            total > offset &&
+            endInclusive < total
+}
+
+internal object MediaDownloadIntegrity {
+    private val contentRangePattern = Regex("""^bytes (\\d+)-(\\d+)/(\\d+)$""")
+
+    fun parseContentRange(value: String?): MediaByteRange? {
+        val match = contentRangePattern.matchEntire(value?.trim().orEmpty()) ?: return null
+        val start = match.groupValues[1].toLongOrNull() ?: return null
+        val end = match.groupValues[2].toLongOrNull() ?: return null
+        val total = match.groupValues[3].toLongOrNull() ?: return null
+        if (start < 0L || end < start || total <= 0L || end >= total) return null
+        return MediaByteRange(start, end, total)
+    }
+
+    fun isComplete(actualBytes: Long, expectedBytes: Long?): Boolean =
+        actualBytes > 0L && (expectedBytes == null || expectedBytes <= 0L || actualBytes == expectedBytes)
+}
