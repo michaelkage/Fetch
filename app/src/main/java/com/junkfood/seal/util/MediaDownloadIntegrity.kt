@@ -20,7 +20,7 @@ internal data class MediaByteRange(
 }
 
 internal object MediaDownloadIntegrity {
-    private val contentRangePattern = Regex("""^bytes (\\d+)-(\\d+)/(\\d+)$""")
+    private val contentRangePattern = Regex("""^bytes (\d+)-(\d+)/(\d+)$""")
 
     fun parseContentRange(value: String?): MediaByteRange? {
         val match = contentRangePattern.matchEntire(value?.trim().orEmpty()) ?: return null
