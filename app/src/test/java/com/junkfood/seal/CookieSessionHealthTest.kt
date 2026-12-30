@@ -7,6 +7,13 @@ import org.junit.Test
 
 class CookieSessionHealthTest {
     @Test
+    fun providesPlatformSpecificLoginRecoveryDestinations() {
+        assertEquals("https://www.instagram.com/accounts/login/", CookieSessionHealth.loginUrl("Instagram"))
+        assertEquals("https://www.facebook.com/login/", CookieSessionHealth.loginUrl("Facebook"))
+        assertEquals("https://www.pinterest.com/login/", CookieSessionHealth.loginUrl("Pinterest"))
+        assertNull(CookieSessionHealth.loginUrl("Unknown"))
+    }
+    @Test
     fun recognisesSessionMarkersWithoutExposingCookieValues() {
         val health =
             CookieSessionHealth.inspect(
