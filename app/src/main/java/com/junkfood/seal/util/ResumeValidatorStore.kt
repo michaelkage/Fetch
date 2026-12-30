@@ -39,7 +39,9 @@ internal object ResumeValidatorStore {
             val properties = Properties()
             file.inputStream().use(properties::load)
             fromHeaders(properties.getProperty("etag"), properties.getProperty("lastModified"))
+                .also { if (it == null) file.delete() }
         } catch (_: Exception) {
+            file.delete()
             null
         }
     }
