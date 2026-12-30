@@ -5,6 +5,7 @@ import com.junkfood.seal.App.Companion.context
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.ConcurrentHashMap
+import java.util.Locale
 import okhttp3.Call
 import okhttp3.OkHttpClient
 import okhttp3.Request
