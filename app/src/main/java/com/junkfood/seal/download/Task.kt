@@ -105,6 +105,7 @@ data class Task(
         data class Error(
             @Transient val throwable: Throwable = Throwable(),
             override val action: RestartableAction,
+            val recoveryMessage: String = "",
         ) : DownloadState, Restartable
 
         @Serializable data class Completed(val filePath: String?) : DownloadState
