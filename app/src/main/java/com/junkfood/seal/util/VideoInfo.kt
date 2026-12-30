@@ -244,12 +244,15 @@ data class PlaylistEntry(
             else -> "Media"
         }
 
-    fun mediaLabel(): String =
+    fun mediaLabel(): String {
+        val details = mutableListOf<String>()
         if (mediaKind() in setOf("Video", "Photo") && hasSoundtrack()) {
-            mediaKind() + " · soundtrack"
-        } else {
-            mediaKind()
+            details += "soundtrack"
         }
+        val streamCount = mediaCandidates().size
+        if (streamCount > 1) details += "$streamCount direct streams"
+        return (listOf(mediaKind()) + details).joinToString(" · ")
+    }
 
     fun mediaCandidates(): List<PlaylistMediaCandidate> = buildList {
         fun addCandidate(
