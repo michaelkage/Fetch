@@ -1,5 +1,7 @@
 package com.junkfood.seal.util
 
+import java.io.IOException
+
 /**
  * Parsed HTTP byte range metadata used to decide whether a partial file can be resumed safely.
  */
@@ -11,6 +13,8 @@ internal data class MediaByteRange(
     val length: Long
         get() = endInclusive - start + 1L
 
+    fun matchesBodyLength(bodyLength: Long): Boolean = bodyLength >= 0L && bodyLength == length
+
     fun matchesResumeOffset(offset: Long): Boolean =
         offset > 0L &&
             start == offset &&
@@ -18,6 +22,8 @@ internal data class MediaByteRange(
             total > offset &&
             endInclusive < total
 }
+
+internal class InvalidMediaRangeException(message: String) : IOException(message)
 
 internal object MediaDownloadIntegrity {
     private val contentRangePattern = Regex("""^bytes (\d+)-(\d+)/(\d+)$""")
