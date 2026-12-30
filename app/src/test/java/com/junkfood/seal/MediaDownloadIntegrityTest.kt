@@ -82,6 +82,10 @@ class MediaDownloadIntegrityTest {
                 com.junkfood.seal.util.DigestVerification.NOT_PROVIDED,
                 MediaDownloadIntegrity.verifyFileDigest(file, null, null, null),
             )
+            assertEquals(
+                com.junkfood.seal.util.DigestVerification.NOT_PROVIDED,
+                MediaDownloadIntegrity.verifyFileDigest(file, null, "sha-512=unsupported-by-fetch", null),
+            )
         } finally {
             file.delete()
         }
