@@ -9,6 +9,8 @@ class PlaylistEntryTest {
     @Test
     fun identifiesPhotoAudioAndVideoEntries() {
         assertEquals("Photo", PlaylistEntry(type = "image").mediaKind())
+        assertEquals("Photo", PlaylistEntry(mediaType = "photo").mediaKind())
+        assertEquals("Video", PlaylistEntry(mediaType = "video").mediaKind())
         assertEquals("Audio", PlaylistEntry(type = "audio").mediaKind())
         assertEquals("Video", PlaylistEntry(duration = 12.0).mediaKind())
         assertEquals("Photo", PlaylistEntry(ext = "webp").mediaKind())
