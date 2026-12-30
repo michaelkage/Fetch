@@ -139,6 +139,7 @@ class PlaylistEntryTest {
             PlaylistEntry(
                 type = "video",
                 url = "https://cdn.example/reel.mp4",
+                ext = "mp4",
                 formatId = "reel-1080",
                 formatNote = "1080p",
                 width = 1920.0,
