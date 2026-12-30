@@ -175,7 +175,9 @@ object DownloadUtil {
         }
 
         return when {
-            listOf("checksum", "digest", "resume range", "byte range", "partial file").any(message::contains) ->
+            listOf("media download was interrupted", "download interrupted").any(message::contains) ->
+                "Download interrupted. Fetch kept the partial file so it can resume when you retry."
+            listOf("checksum", "digest", "resume range", "byte range").any(message::contains) ->
                 "Fetch could not verify the downloaded file or its saved partial data. Damaged partial data was discarded; try the download again."
             listOf("geo-restricted", "not available in your country", "country")
                 .any(message::contains) -> context.getString(R.string.download_error_region)
