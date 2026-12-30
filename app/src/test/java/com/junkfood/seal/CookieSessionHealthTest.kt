@@ -11,8 +11,8 @@ class CookieSessionHealthTest {
         val health =
             CookieSessionHealth.inspect(
                 listOf(
-                    Cookie(".instagram.com", "sessionid", "private-value", "/", true, 0L),
-                    Cookie(".instagram.com", "csrftoken", "another-private-value", "/", true, 0L),
+                    Cookie(domain = ".instagram.com", name = "sessionid", value = "private-value", path = "/", secure = true, expiry = 0L),
+                    Cookie(domain = ".instagram.com", name = "csrftoken", value = "another-private-value", path = "/", secure = true, expiry = 0L),
                 ),
                 nowSeconds = 1_800_000_000L,
             ).first { it.platform == "Instagram" }
@@ -26,7 +26,7 @@ class CookieSessionHealthTest {
     fun distinguishesExpiredCookiesFromMissingSessionMarkers() {
         val health =
             CookieSessionHealth.inspect(
-                listOf(Cookie(".facebook.com", "c_user", "private-value", "/", true, 1L)),
+                listOf(Cookie(domain = ".facebook.com", name = "c_user", value = "private-value", path = "/", secure = true, expiry = 1L)),
                 nowSeconds = 1_800_000_000L,
             ).first { it.platform == "Facebook" }
 
