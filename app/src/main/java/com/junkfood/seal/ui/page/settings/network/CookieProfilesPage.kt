@@ -282,48 +282,27 @@ fun CookieProfilePage(
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                val nowSeconds = System.currentTimeMillis() / 1000L
-                val platformDomains =
-                    listOf(
-                        "TikTok" to listOf("tiktok.com"),
-                        "Instagram" to listOf("instagram.com"),
-                        "Facebook" to listOf("facebook.com"),
-                        "Pinterest" to listOf("pinterest.com"),
-                        "Snapchat" to listOf("snapchat.com"),
-                        "YouTube / Google" to listOf("youtube.com", "google.com"),
-                    )
                 Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp)) {
                     Text(
                         text = "Platform cookie health",
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
-                    platformDomains.forEach { (platform, domains) ->
-                        val matching = cookieList.filter { cookie ->
-                            domains.any { domain ->
-                                cookie.domain.trimStart('.').equals(domain, ignoreCase = true) ||
-                                    cookie.domain.trimStart('.').endsWith(".$domain", ignoreCase = true)
-                            }
-                        }
-                        val active = matching.count { it.expiry == 0L || it.expiry > nowSeconds }
-                        val expired = matching.size - active
-                        val status =
-                            when {
-                                active > 0 -> "$active active cookie(s)"
-                                expired > 0 -> "No unexpired cookies — sign in again"
-                                else -> "No saved cookies"
-                            }
+                    CookieSessionHealth.inspect(cookieList).forEach { health ->
+                        val hasSessionMarker = health.activeSessionMarkers > 0
+                        val hasActiveCookies = health.activeCookies > 0
                         Text(
-                            text = "$platform · $status",
+                            text = "${health.platform} · ${health.status}",
                             modifier = Modifier.padding(top = 6.dp),
                             style = MaterialTheme.typography.bodySmall,
                             color =
-                                if (active > 0) MaterialTheme.colorScheme.onSurfaceVariant
+                                if (hasSessionMarker) MaterialTheme.colorScheme.primary
+                                else if (hasActiveCookies) MaterialTheme.colorScheme.onSurfaceVariant
                                 else MaterialTheme.colorScheme.error,
                         )
                     }
                     Text(
-                        text = "Cookie expiry is checked automatically. When a download reports an authentication failure, Fetch identifies the likely platform and tells you which login to refresh. Saved cookies do not prove that a session is still valid; revoked sessions must be signed in again.",
+                        text = "Fetch checks expiry and looks for recognised login cookie names without displaying or exporting their values. A session marker is only a clue, not proof that the platform still accepts the login. If a download reports an authentication error, open Settings → Cookies → Generate new cookies, sign in to the affected platform, return to Fetch and retry.",
                         modifier = Modifier.padding(top = 10.dp, bottom = 12.dp),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
