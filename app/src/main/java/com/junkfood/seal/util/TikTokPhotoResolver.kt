@@ -68,7 +68,8 @@ object TikTokPhotoResolver {
                         throw IOException("TikTok returned HTTP ${response.code}. Open the post in TikTok and confirm it is visible to your account.")
                     }
                     val finalUrl = response.request.url.toString()
-                    if (!response.request.url.host.endsWith("tiktok.com", ignoreCase = true)) {
+                    val finalHost = response.request.url.host.lowercase(Locale.ROOT)
+                    if (finalHost != "tiktok.com" && !finalHost.endsWith(".tiktok.com")) {
                         throw IOException("TikTok's share link redirected outside TikTok. Check that the copied link is genuine.")
                     }
                     val body = response.body?.string() ?: throw IOException("TikTok returned an empty page.")

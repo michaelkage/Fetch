@@ -16,6 +16,8 @@ class MediaPlatformRouterTest {
         assertEquals(MediaPlatformRouter.Platform.FACEBOOK, MediaPlatformRouter.identify("https://fb.watch/abc/"))
         assertEquals(MediaPlatformRouter.Platform.PINTEREST, MediaPlatformRouter.identify("https://pin.it/abc"))
         assertEquals(MediaPlatformRouter.Platform.OTHER, MediaPlatformRouter.identify("https://example.com/video"))
+        assertEquals(MediaPlatformRouter.Platform.OTHER, MediaPlatformRouter.identify("https://instagram.com.evil.example/p/abc"))
+        assertEquals(MediaPlatformRouter.Platform.OTHER, MediaPlatformRouter.identify("https://facebook.com.attacker.invalid/reel/123"))
     }
 
     @Test
@@ -27,5 +29,6 @@ class MediaPlatformRouterTest {
         assertFalse(MediaPlatformRouter.shouldInspectCollections("https://vm.tiktok.com/ZM123/"))
         assertFalse(MediaPlatformRouter.shouldInspectCollections("https://www.snapchat.com/spotlight/abc"))
         assertFalse(MediaPlatformRouter.shouldInspectCollections("https://example.com/video"))
+        assertFalse(MediaPlatformRouter.shouldInspectCollections("https://instagram.com.evil.example/p/abc"))
     }
 }
