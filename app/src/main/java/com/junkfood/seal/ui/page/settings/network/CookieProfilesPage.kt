@@ -355,7 +355,7 @@ fun CookieProfilePage(
                         }
                     }
                     Text(
-                        text = "Fetch checks expiry and looks for recognised login cookie names without displaying or exporting their values. A session marker is only a clue, not proof that the platform still accepts the login. If a download reports an authentication error, open Settings → Cookies → Generate new cookies, sign in to the affected platform, return to Fetch and retry.",
+                        text = "Fetch checks expiry and recognised login-cookie names without displaying their values. Check login sends a short request to the platform using only unexpired cookies scoped to that site. This is a best-effort signal, not a guarantee: bot checks, rate limits or generic pages can make the result inconclusive. If login is required, refresh that platform's cookies and retry.",
                         modifier = Modifier.padding(top = 10.dp, bottom = 12.dp),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
