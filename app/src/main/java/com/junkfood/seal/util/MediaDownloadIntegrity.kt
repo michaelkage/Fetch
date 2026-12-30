@@ -37,6 +37,10 @@ internal object MediaDownloadIntegrity {
         return MediaByteRange(start, end, total)
     }
 
+    /** A negative reported length means the server did not provide Content-Length. */
+    fun isReportedBodyLengthConsistent(reportedLength: Long, expectedLength: Long): Boolean =
+        reportedLength < 0L || reportedLength == expectedLength
+
     fun isComplete(actualBytes: Long, expectedBytes: Long?): Boolean =
         actualBytes > 0L && (expectedBytes == null || expectedBytes <= 0L || actualBytes == expectedBytes)
 }
