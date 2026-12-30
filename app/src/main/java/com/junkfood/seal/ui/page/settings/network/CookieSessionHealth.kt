@@ -21,7 +21,7 @@ internal data class CookiePlatformHealth(
 }
 
 internal enum class CookieSessionProbeStatus(val label: String) {
-    VALID("Login accepted by the site"),
+    VALID("Session appears valid · authenticated page responded"),
     LOGIN_REQUIRED("Login required · refresh cookies"),
     CHALLENGE("Site challenge or access restriction"),
     NO_COOKIES("No active cookies to check"),
@@ -97,12 +97,18 @@ internal object CookieSessionHealth {
     ): CookieSessionProbeResult {
         val platform = platforms.firstOrNull { it.name == platformName }
             ?: return CookieSessionProbeResult(platformName, CookieSessionProbeStatus.INCONCLUSIVE)
+        val probePath = runCatching { java.net.URI(platform.probeUrl).path }.getOrDefault("/")
         val activeCookies =
             cookies.filter { cookie ->
                 val host = cookie.domain.trimStart('.').lowercase()
                 val matchesDomain = platform.domains.any { domain -> host == domain || host.endsWith(".$domain") }
                 val isActive = cookie.expiry == 0L || cookie.expiry > nowSeconds
-                matchesDomain && isActive && cookie.name.isNotBlank() &&
+                val cookiePath = cookie.path.ifBlank { "/" }
+                val matchesPath =
+                    probePath.startsWith(cookiePath) &&
+                        (cookiePath == "/" || probePath.length == cookiePath.length ||
+                            probePath.getOrNull(cookiePath.length) == '/')
+                matchesDomain && matchesPath && isActive && cookie.name.isNotBlank() && cookie.value.isNotBlank() &&
                     !cookie.name.contains('\r') && !cookie.name.contains('\n') &&
                     !cookie.value.contains('\r') && !cookie.value.contains('\n')
             }
