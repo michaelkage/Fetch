@@ -45,7 +45,7 @@ Configure these repository Actions secrets before creating a release tag:
 - `KEY_STORE_PASSWORD`: Keystore password.
 - `KEY_PASSWORD`: Key password.
 
-Keep the same keystore for every release. Changing signing keys prevents Android from installing an update over an existing Fetch installation. The in-app updater reads the latest published GitHub Release, selects a matching ABI APK with a universal fallback, resumes interrupted APK downloads when the server supports HTTP Range requests, retries recoverable failures, validates the complete Content-Range bounds and expected file size, and checks package ID, version and signing certificate before opening Android's installer. GitHub Actions validates the package name and version in every generated APK, verifies release APK signatures, and publishes SHA-256 checksums with tagged releases. Tag-based publishing is required for update delivery.
+Keep the same keystore for every release. Changing signing keys prevents Android from installing an update over an existing Fetch installation. The in-app updater reads the latest published GitHub Release, selects a matching ABI APK with a universal fallback, resumes interrupted APK downloads when the server supports HTTP Range requests, retries recoverable failures, validates Content-Range bounds, the exact resumed response body length and the expected full file size, and checks package ID, version and signing certificate before opening Android's installer. GitHub Actions validates the package name and version in every generated APK, verifies release APK signatures, and publishes SHA-256 checksums with tagged releases. Tag-based publishing is required for update delivery.
 
 ## Engine references
 
