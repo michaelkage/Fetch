@@ -41,6 +41,17 @@ internal object CookieSessionHealth {
             ),
         )
 
+    fun loginUrl(platform: String): String? =
+        when (platform) {
+            "TikTok" -> "https://www.tiktok.com/login"
+            "Instagram" -> "https://www.instagram.com/accounts/login/"
+            "Facebook" -> "https://www.facebook.com/login/"
+            "Pinterest" -> "https://www.pinterest.com/login/"
+            "Snapchat" -> "https://accounts.snapchat.com/"
+            "YouTube / Google" -> "https://accounts.google.com/"
+            else -> null
+        }
+
     fun inspect(cookies: List<Cookie>, nowSeconds: Long = System.currentTimeMillis() / 1000L): List<CookiePlatformHealth> =
         platforms.map { platform ->
             val matching =
