@@ -36,9 +36,11 @@ The project is an Android/Kotlin application using Jetpack Compose.
 ./gradlew testGenericReleaseUnitTest assembleGenericRelease
 ```
 
-The main GitHub Actions workflow runs `testGenericReleaseUnitTest` and `assembleGenericRelease` on every push to `main`, and can also be started manually from the Actions tab. The separate CI workflow runs those same tasks for pull requests. Each run checks that generated APKs have the Fetch application ID and a version name, then uploads the APKs and SHA-256 checksums as a downloadable workflow artifact. To publish an installable update, push a version tag such as `v2.0.0`; the release workflow requires the signing secrets below, verifies each APK signature, and publishes the APKs and checksums to GitHub Releases. Manual runs build downloadable workflow artifacts but do not publish a release.
+The main GitHub Actions workflow runs `testGenericReleaseUnitTest` and `assembleGenericRelease` on every push to `main`, and can also be started manually from the Actions tab. The separate CI workflow runs those same tasks for pull requests. Each run checks that generated APKs have the Fetch application ID and a version name, then uploads the APKs and SHA-256 checksums as a downloadable workflow artifact.
 
-Configure these repository Actions secrets before creating a release tag:
+To build without publishing, run **Build and publish Fetch** from the Actions tab and leave `release_tag` blank. To publish from the same verified run, select `main` and enter the exact version tag in `release_tag` (for the current source version, `v2.0.0-alpha.5`). The workflow signs the APK, checks that the tag matches the APK version, verifies the APK signatures, creates the GitHub Release at the exact workflow commit, and attaches the APKs plus `SHA256SUMS.txt`. A pushed `v*` tag follows the same signed-release path.
+
+Configure these repository Actions secrets before running a release:
 
 - `SIGNING_KEY`: Base64-encoded Android release keystore file.
 - `ALIAS`: Key alias inside that keystore.
