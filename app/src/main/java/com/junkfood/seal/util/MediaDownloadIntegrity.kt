@@ -113,7 +113,7 @@ internal object MediaDownloadIntegrity {
     private fun parseSha256(header: String?, structured: Boolean): ByteArray? {
         val value = header?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         val encoded =
-            if (structured) {
+            (if (structured) {
                 Regex("""(?:^|,)\\s*sha-256=:([^:]+):""", RegexOption.IGNORE_CASE)
                     .find(value)?.groupValues?.getOrNull(1)
             } else {
@@ -121,14 +121,14 @@ internal object MediaDownloadIntegrity {
                     val token = part.trim()
                     if (token.startsWith("sha-256=", ignoreCase = true)) token.substringAfter('=').trim() else null
                 }
-            } ?: return null
-        val bytes = runCatching { decodeBase64(encoded) }.getOrNull() ?: return null
+            }) ?: return null
+        val bytes = decodeBase64(encoded) ?: return null
         return bytes.takeIf { it.size == 32 }
     }
 
     private fun parseMd5(header: String?): ByteArray? {
         val encoded = header?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        val bytes = runCatching { decodeBase64(encoded) }.getOrNull() ?: return null
+        val bytes = decodeBase64(encoded) ?: return null
         return bytes.takeIf { it.size == 16 }
     }
 
