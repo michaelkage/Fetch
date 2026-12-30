@@ -129,6 +129,8 @@ fun CookieProfilePage(
     var sessionProbeResults by remember { mutableStateOf<Map<String, CookieSessionProbeResult>>(emptyMap()) }
     var probingPlatforms by remember { mutableStateOf<Set<String>>(emptySet()) }
 
+    LaunchedEffect(cookieList) { sessionProbeResults = emptyMap() }
+
     var shouldUpdateCookies by remember { mutableStateOf(false) }
 
     var showEditDialog by remember { mutableStateOf(false) }
