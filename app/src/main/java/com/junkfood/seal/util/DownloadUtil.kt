@@ -310,8 +310,7 @@ object DownloadUtil {
                                             response.header("Content-Range")
                                         )
                                     if (range == null || !range.matchesResumeOffset(offset)) {
-                                        temporary.delete()
-                                        restartFromZero = true
+                                        throw InvalidMediaRangeException("The media server returned an invalid resume range.")
                                     } else {
                                         expectedTotalBytes = range.total
                                         expectedSegmentBytes = range.length
@@ -339,8 +338,9 @@ object DownloadUtil {
                                     } else {
                                         val responseLength = body.contentLength()
                                         if (expectedSegmentBytes != null &&
-                                            responseLength >= 0L &&
-                                            responseLength != expectedSegmentBytes
+                                            !MediaDownloadIntegrity.parseContentRange(
+                                                response.header("Content-Range")
+                                            )!!.matchesBodyLength(responseLength)
                                         ) {
                                             throw IOException("The media server returned an inconsistent partial response. Fetch kept the partial file so it can resume.")
                                         }
@@ -385,6 +385,11 @@ object DownloadUtil {
                                                 output.fd.sync()
                                             }
                                         }
+                                        if (expectedSegmentBytes != null &&
+                                            transferredThisRun != expectedSegmentBytes
+                                        ) {
+                                            throw InvalidMediaRangeException("The media server sent a body that does not match its resume range.")
+                                        }
                                         val completedBytes = temporary.length()
                                         if (!MediaDownloadIntegrity.isComplete(
                                                 completedBytes,
@@ -419,6 +424,12 @@ object DownloadUtil {
                     } catch (failure: Throwable) {
                         if (failure is CancellationException || call.isCanceled) {
                             throw CancellationException("The media download was cancelled.")
+                        }
+                        if (failure is InvalidMediaRangeException) {
+                            temporary.delete()
+                            if (attempt == 2) throw failure
+                            Thread.sleep(500L * (attempt + 1))
+                            continue
                         }
                         lastFailure = failure
                         val message = failure.message.orEmpty()
