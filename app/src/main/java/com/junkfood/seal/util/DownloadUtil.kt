@@ -175,6 +175,8 @@ object DownloadUtil {
         }
 
         return when {
+            listOf("checksum", "digest", "resume range", "byte range", "partial file").any(message::contains) ->
+                "Fetch could not verify the downloaded file or its saved partial data. Damaged partial data was discarded; try the download again."
             listOf("geo-restricted", "not available in your country", "country")
                 .any(message::contains) -> context.getString(R.string.download_error_region)
             listOf("timed out", "timeout", "connection reset", "network is unreachable", "unable to download webpage", "http 429", "too many requests", "rate limit")
