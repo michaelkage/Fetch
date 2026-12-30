@@ -3,7 +3,6 @@ package com.junkfood.seal.util
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
-import java.util.Base64
 
 internal data class MediaByteRange(
     val start: Long,
@@ -121,13 +120,46 @@ internal object MediaDownloadIntegrity {
                     if (token.startsWith("sha-256=", ignoreCase = true)) token.substringAfter('=').trim() else null
                 }
             } ?: return null
-        val bytes = runCatching { Base64.getDecoder().decode(encoded) }.getOrNull() ?: return null
+        val bytes = runCatching { decodeBase64(encoded) }.getOrNull() ?: return null
         return bytes.takeIf { it.size == 32 }
     }
 
     private fun parseMd5(header: String?): ByteArray? {
         val encoded = header?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        val bytes = runCatching { Base64.getDecoder().decode(encoded) }.getOrNull() ?: return null
+        val bytes = runCatching { decodeBase64(encoded) }.getOrNull() ?: return null
         return bytes.takeIf { it.size == 16 }
+    }
+
+    /** Small RFC 4648 decoder so digest checks work on the app's API 24 minimum. */
+    private fun decodeBase64(value: String): ByteArray? {
+        val clean = value.filterNot(Char::isWhitespace)
+        if (clean.isEmpty() || clean.length % 4 != 0) return null
+        val padding =
+            when {
+                clean.endsWith("==") -> 2
+                clean.endsWith("=") -> 1
+                else -> 0
+            }
+        val payload = clean.dropLast(padding)
+        if (payload.any { it == '=' }) return null
+        val output = ByteArray((clean.length / 4) * 3 - padding)
+        val alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+        var accumulator = 0
+        var bitCount = 0
+        var outputIndex = 0
+        for (character in payload) {
+            val valueIndex = alphabet.indexOf(character)
+            if (valueIndex < 0) return null
+            accumulator = (accumulator shl 6) or valueIndex
+            bitCount += 6
+            if (bitCount >= 8) {
+                bitCount -= 8
+                if (outputIndex >= output.size) return null
+                output[outputIndex++] = ((accumulator shr bitCount) and 0xff).toByte()
+                accumulator = accumulator and ((1 shl bitCount) - 1)
+            }
+        }
+        if (outputIndex != output.size) return null
+        return output
     }
 }
