@@ -18,6 +18,7 @@ class PlaylistEntryTest {
         assertEquals("Video", PlaylistEntry(videoExt = "mp4").mediaKind())
         assertEquals("Media", PlaylistEntry(audioExt = "none", videoExt = "none").mediaKind())
         assertEquals(false, PlaylistEntry(audioExt = "none").hasSoundtrack())
+        assertEquals(false, PlaylistEntry(formats = listOf(com.junkfood.seal.util.Format(acodec = ""))).hasSoundtrack())
         assertEquals(
             "Video",
             PlaylistEntry(videoCodec = "avc1", audioCodec = "none").mediaKind(),
