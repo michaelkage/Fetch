@@ -338,6 +338,7 @@ object UpdateUtil {
                     partial.copyTo(target, overwrite = true)
                     partial.delete()
                 }
+                validatorFile.delete()
                 emit(DownloadStatus.Progress(100))
                 emit(DownloadStatus.Finished(target))
             }.flowOn(Dispatchers.IO).distinctUntilChanged()
