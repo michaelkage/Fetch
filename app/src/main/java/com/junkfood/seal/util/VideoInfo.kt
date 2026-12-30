@@ -184,6 +184,20 @@ data class PlaylistResult(
 @Serializable
 data class Thumbnail(val url: String, val height: Double = .0, val width: Double = .0)
 
+
+/** One direct stream exposed by a social post or playlist entry. URLs are never used as UI labels. */
+data class PlaylistMediaCandidate(
+    val url: String,
+    val mediaKind: String,
+    val extension: String?,
+    val formatId: String?,
+    val hasAudio: Boolean,
+    val hasVideo: Boolean,
+    val width: Double?,
+    val height: Double?,
+    val bitrateKbps: Double?,
+)
+
 @Serializable
 data class PlaylistEntry(
     @SerialName("_type") val type: String? = null,
@@ -236,6 +250,80 @@ data class PlaylistEntry(
         } else {
             mediaKind()
         }
+
+    fun mediaCandidates(): List<PlaylistMediaCandidate> = buildList {
+        fun addCandidate(
+            candidateUrl: String?,
+            kind: String,
+            extension: String?,
+            formatId: String?,
+            hasAudio: Boolean,
+            hasVideo: Boolean,
+            width: Double?,
+            height: Double?,
+            bitrateKbps: Double?,
+        ) {
+            val value = candidateUrl?.trim().orEmpty()
+            if (!value.startsWith("https://", ignoreCase = true) &&
+                !value.startsWith("http://", ignoreCase = true)
+            ) return
+            val uri = runCatching { java.net.URI(value) }.getOrNull() ?: return
+            if (uri.host.isNullOrBlank()) return
+            add(
+                PlaylistMediaCandidate(
+                    url = value,
+                    mediaKind = kind,
+                    extension = extension?.takeIf { it.isNotBlank() && !it.equals("none", true) },
+                    formatId = formatId,
+                    hasAudio = hasAudio,
+                    hasVideo = hasVideo,
+                    width = width,
+                    height = height,
+                    bitrateKbps = bitrateKbps,
+                )
+            )
+        }
+
+        val directKind = mediaKind()
+        val directExtension = ext ?: videoExt ?: audioExt
+        val directUrlIsMedia =
+            directKind == "Photo" || directKind == "Audio" ||
+                (directKind == "Video" && !directExtension.isNullOrBlank() && !directExtension.equals("none", true))
+        if (directUrlIsMedia) {
+            addCandidate(
+                url,
+                directKind,
+                directExtension,
+                null,
+                hasAudio = hasSoundtrack() || directKind == "Audio",
+                hasVideo = directKind == "Video",
+                width = null,
+                height = null,
+                bitrateKbps = null,
+            )
+        }
+
+        formats.orEmpty().forEach { format ->
+            val hasVideo = format.containsVideo()
+            val hasAudio = format.containsAudio()
+            val kind = when {
+                hasVideo -> "Video"
+                hasAudio -> "Audio"
+                else -> "Media"
+            }
+            addCandidate(
+                format.url,
+                kind,
+                format.ext ?: format.videoExt ?: format.audioExt,
+                format.formatId,
+                hasAudio,
+                hasVideo,
+                format.width,
+                format.height,
+                format.tbr ?: format.vbr ?: format.abr,
+            )
+        }
+    }.distinctBy { it.url }
 
     fun thumbnailUrl(): String =
         thumbnails
