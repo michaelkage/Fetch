@@ -202,30 +202,31 @@ object UpdateUtil {
 
                             val append = offset > 0L && response.code == 206
                             var expectedTotalBytes: Long? = null
+                            var expectedSegmentBytes: Long? = null
                             if (append) {
-                                val contentRange = response.header("Content-Range").orEmpty()
-                                val rangeMatch =
-                                    Regex("""^bytes (\d+)-(\d+)/(\d+)$""")
-                                        .matchEntire(contentRange)
-                                val rangeStart = rangeMatch?.groupValues?.get(1)?.toLongOrNull()
-                                val rangeEnd = rangeMatch?.groupValues?.get(2)?.toLongOrNull()
-                                expectedTotalBytes = rangeMatch?.groupValues?.get(3)?.toLongOrNull()
-                                if (rangeStart != offset ||
-                                    rangeEnd == null ||
-                                    expectedTotalBytes == null ||
-                                    rangeEnd < rangeStart ||
-                                    rangeEnd >= expectedTotalBytes ||
-                                    expectedTotalBytes <= offset
-                                ) {
-                                    partial.delete()
-                                    throw IOException("GitHub returned an invalid resume range; restarting the download.")
+                                val range =
+                                    MediaDownloadIntegrity.parseContentRange(
+                                        response.header("Content-Range")
+                                    )
+                                if (range == null || !range.matchesResumeOffset(offset)) {
+                                    throw InvalidMediaRangeException("GitHub returned an invalid APK resume range.")
                                 }
+                                expectedTotalBytes = range.total
+                                expectedSegmentBytes = range.length
                             }
                             if (!append) offset = 0L
 
                             val body = response.body
                                 ?: throw IOException("GitHub returned an empty APK.")
                             val responseLength = body.contentLength()
+                            if (expectedSegmentBytes != null &&
+                                responseLength >= 0L &&
+                                !MediaDownloadIntegrity.parseContentRange(
+                                    response.header("Content-Range")
+                                )!!.matchesBodyLength(responseLength)
+                            ) {
+                                throw InvalidMediaRangeException("GitHub returned an APK body length that does not match its resume range.")
+                            }
                             val totalBytes =
                                 expectedTotalBytes
                                     ?: responseLength.takeIf { it >= 0L }?.plus(offset)
@@ -235,6 +236,7 @@ object UpdateUtil {
                             RandomAccessFile(partial, "rw").use { output ->
                                 if (!append) output.setLength(0L) else output.seek(offset)
                                 var downloaded = offset
+                                var transferredThisRun = 0L
                                 try {
                                     body.byteStream().use { input ->
                                         val buffer = ByteArray(64 * 1024)
@@ -243,6 +245,7 @@ object UpdateUtil {
                                             if (count < 0) break
                                             output.write(buffer, 0, count)
                                             downloaded += count
+                                            transferredThisRun += count
                                             val percent =
                                                 if (totalBytes > 0L) {
                                                     ((downloaded * 100L) / totalBytes).toInt().coerceIn(0, 99)
@@ -252,6 +255,11 @@ object UpdateUtil {
                                     }
                                 } finally {
                                     output.fd.sync()
+                                }
+                                if (expectedSegmentBytes != null &&
+                                    transferredThisRun != expectedSegmentBytes
+                                ) {
+                                    throw InvalidMediaRangeException("GitHub sent fewer or more APK bytes than its resume range declared.")
                                 }
                                 if (totalBytes > 0L && downloaded != totalBytes) {
                                     throw IOException("The APK download was incomplete. Fetch kept the partial file so it can resume.")
@@ -266,6 +274,12 @@ object UpdateUtil {
                         break
                     } catch (failure: Throwable) {
                         if (failure is CancellationException) throw failure
+                        if (failure is InvalidMediaRangeException) {
+                            partial.delete()
+                            if (attempt == 2) throw failure
+                            delay(500L * (attempt + 1))
+                            continue
+                        }
                         val message = failure.message.orEmpty()
                         val retryable =
                             failure is IOException &&
