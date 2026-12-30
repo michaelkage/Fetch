@@ -3,7 +3,6 @@ package com.junkfood.seal
 import com.junkfood.seal.ui.page.settings.network.Cookie
 import com.junkfood.seal.ui.page.settings.network.CookieSessionHealth
 import com.junkfood.seal.ui.page.settings.network.CookieSessionProbeStatus
-import com.junkfood.seal.ui.page.settings.network.CookieSessionProbeStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -16,6 +15,7 @@ class CookieSessionHealthTest {
         assertEquals("https://www.pinterest.com/login/", CookieSessionHealth.loginUrl("Pinterest"))
         assertNull(CookieSessionHealth.loginUrl("Unknown"))
     }
+
     @Test
     fun recognisesSessionMarkersWithoutExposingCookieValues() {
         val health =
@@ -44,47 +44,6 @@ class CookieSessionHealthTest {
         assertEquals(1, health.expiredCookies)
         assertEquals("Saved cookies expired · sign in again", health.status)
     }
-    @Test
-    fun classifiesLiveSessionProbeResponsesWithoutTreatingRateLimitsAsExpired() {
-        assertEquals(
-            CookieSessionProbeStatus.VALID,
-            CookieSessionHealth.classifyProbeResponse(200, "", "<html>account settings</html>"),
-        )
-        assertEquals(
-            CookieSessionProbeStatus.LOGIN_REQUIRED,
-            CookieSessionHealth.classifyProbeResponse(302, "/accounts/login/", ""),
-        )
-        assertEquals(
-            CookieSessionProbeStatus.CHALLENGE,
-            CookieSessionHealth.classifyProbeResponse(403, "", "checkpoint_required"),
-        )
-        assertEquals(
-            CookieSessionProbeStatus.INCONCLUSIVE,
-            CookieSessionHealth.classifyProbeResponse(429, "", "rate limited"),
-        )
-    }
-
-    @Test
-    fun respectsCookiePathScopeWhenPreparingAProbe() {
-        val result =
-            CookieSessionHealth.probe(
-                "Instagram",
-                listOf(Cookie(domain = ".instagram.com", name = "sessionid", value = "valid-looking", path = "/api", secure = true, expiry = 0L)),
-                nowSeconds = 1_800_000_000L,
-            )
-        assertEquals(CookieSessionProbeStatus.NO_COOKIES, result.status)
-    }
-
-    @Test
-    fun skipsNetworkProbeWhenNoActiveCookiesExist() {
-        val result =
-            CookieSessionHealth.probe(
-                "Instagram",
-                listOf(Cookie(domain = ".instagram.com", name = "sessionid", value = "expired", path = "/", secure = true, expiry = 1L)),
-                nowSeconds = 1_800_000_000L,
-            )
-        assertEquals(CookieSessionProbeStatus.NO_COOKIES, result.status)
-    }
 
     @Test
     fun classifiesLiveSessionProbeResponsesWithoutTreatingRateLimitsAsExpired() {
@@ -95,14 +54,20 @@ class CookieSessionHealthTest {
     }
 
     @Test
-    fun skipsNetworkProbeWhenNoActiveCookiesExist() {
-        val result =
+    fun respectsCookiePathScopeAndSkipsNetworkWhenNoCookiesApply() {
+        val pathMismatch =
+            CookieSessionHealth.probe(
+                "Instagram",
+                listOf(Cookie(domain = ".instagram.com", name = "sessionid", value = "valid-looking", path = "/api", secure = true, expiry = 0L)),
+                nowSeconds = 1_800_000_000L,
+            )
+        val expired =
             CookieSessionHealth.probe(
                 "Instagram",
                 listOf(Cookie(domain = ".instagram.com", name = "sessionid", value = "expired", path = "/", secure = true, expiry = 1L)),
                 nowSeconds = 1_800_000_000L,
             )
-        assertEquals(CookieSessionProbeStatus.NO_COOKIES, result.status)
+        assertEquals(CookieSessionProbeStatus.NO_COOKIES, pathMismatch.status)
+        assertEquals(CookieSessionProbeStatus.NO_COOKIES, expired.status)
     }
-
 }
