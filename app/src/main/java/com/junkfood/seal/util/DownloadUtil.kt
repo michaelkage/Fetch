@@ -50,6 +50,8 @@ import com.yausername.youtubedl_android.YoutubeDLResponse
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -73,6 +75,8 @@ object DownloadUtil {
 
     private val extractorUpdateMutex = Mutex()
     private val directMediaCalls = ConcurrentHashMap<String, Call>()
+    // Bound simultaneous native transfers so large carousels do not exhaust sockets or memory.
+    private val directMediaSemaphore = Semaphore(4)
     private val directMediaClient =
         OkHttpClient.Builder().callTimeout(30, TimeUnit.MINUTES).build()
 
@@ -194,6 +198,7 @@ object DownloadUtil {
         progressCallback: ((Float, Long, String) -> Unit)? = null,
     ): Result<List<String>> =
         withContext(Dispatchers.IO) {
+            directMediaSemaphore.withPermit {
             try {
                 val directory =
                     when (mediaType) {
@@ -296,23 +301,18 @@ object DownloadUtil {
                             } else {
                                 val append = offset > 0L && response.code == 206
                                 var expectedTotalBytes: Long? = null
+                                var expectedSegmentBytes: Long? = null
                                 if (append) {
-                                    val contentRange = response.header("Content-Range").orEmpty()
-                                    val rangeMatch =
-                                        Regex("""^bytes (\d+)-(\d+)/(\d+)$""")
-                                            .matchEntire(contentRange)
-                                    val rangeStart = rangeMatch?.groupValues?.get(1)?.toLongOrNull()
-                                    val rangeEnd = rangeMatch?.groupValues?.get(2)?.toLongOrNull()
-                                    expectedTotalBytes = rangeMatch?.groupValues?.get(3)?.toLongOrNull()
-                                    if (rangeStart != offset ||
-                                        rangeEnd == null ||
-                                        expectedTotalBytes == null ||
-                                        rangeEnd < rangeStart ||
-                                        rangeEnd >= expectedTotalBytes ||
-                                        expectedTotalBytes <= offset
-                                    ) {
+                                    val range =
+                                        MediaDownloadIntegrity.parseContentRange(
+                                            response.header("Content-Range")
+                                        )
+                                    if (range == null || !range.matchesResumeOffset(offset)) {
                                         temporary.delete()
                                         restartFromZero = true
+                                    } else {
+                                        expectedTotalBytes = range.total
+                                        expectedSegmentBytes = range.length
                                     }
                                 }
                                 if (!restartFromZero) {
@@ -336,6 +336,12 @@ object DownloadUtil {
                                         completedPath = finalTarget.absolutePath
                                     } else {
                                         val responseLength = body.contentLength()
+                                        if (expectedSegmentBytes != null &&
+                                            responseLength >= 0L &&
+                                            responseLength != expectedSegmentBytes
+                                        ) {
+                                            throw IOException("The media server returned an inconsistent partial response. Fetch kept the partial file so it can resume.")
+                                        }
                                         val totalBytes =
                                             expectedTotalBytes
                                                 ?: responseLength.takeIf { it >= 0L }?.plus(offset)
@@ -428,6 +434,7 @@ object DownloadUtil {
                 Result.failure(throwable)
             } finally {
                 directMediaCalls.remove(taskId)
+            }
             }
         }
 
