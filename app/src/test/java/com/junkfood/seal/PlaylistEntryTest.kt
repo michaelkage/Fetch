@@ -134,6 +134,44 @@ class PlaylistEntryTest {
     }
 
     @Test
+    fun keepsDirectEntryDimensionsAndFileMetadataForThePicker() {
+        val entry =
+            PlaylistEntry(
+                type = "video",
+                url = "https://cdn.example/reel.mp4",
+                formatId = "reel-1080",
+                formatNote = "1080p",
+                width = 1920.0,
+                height = 1080.0,
+                tbr = 4200.0,
+                fileSizeApprox = 8_000_000.0,
+            )
+        val candidate = entry.mediaCandidates().single()
+        assertEquals("reel-1080", candidate.formatId)
+        assertEquals("1080p", candidate.formatNote)
+        assertEquals(1920.0, candidate.width)
+        assertEquals(1080.0, candidate.height)
+        assertEquals(8_000_000.0, candidate.fileSizeBytes)
+        assertEquals("Video · 1080p", entry.mediaLabel())
+    }
+
+    @Test
+    fun rejectsCredentialBearingAndNonHttpDirectStreamUrls() {
+        val entry =
+            PlaylistEntry(
+                type = "image",
+                url = "https://user:pass@cdn.example/photo.jpg",
+                formats = listOf(
+                    com.junkfood.seal.util.Format(
+                        url = "file:///private/photo.jpg",
+                        ext = "jpg",
+                    ),
+                ),
+            )
+        assertEquals(0, entry.mediaCandidates().size)
+    }
+
+    @Test
     fun recognizesDirectPhotoEntriesButNotPostPageUrls() {
         val photo =
             PlaylistEntry(

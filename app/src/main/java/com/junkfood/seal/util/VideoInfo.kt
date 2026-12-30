@@ -196,6 +196,8 @@ data class PlaylistMediaCandidate(
     val width: Double?,
     val height: Double?,
     val bitrateKbps: Double?,
+    val fileSizeBytes: Double? = null,
+    val formatNote: String? = null,
 )
 
 @Serializable
@@ -214,6 +216,12 @@ data class PlaylistEntry(
     val thumbnails: List<Thumbnail>? = emptyList(),
     @SerialName("media_type") val mediaType: String? = null,
     val ext: String? = null,
+    @SerialName("format_id") val formatId: String? = null,
+    @SerialName("format_note") val formatNote: String? = null,
+    val width: Double? = null,
+    val height: Double? = null,
+    val tbr: Double? = null,
+    @SerialName("filesize_approx") val fileSizeApprox: Double? = null,
     @SerialName("vcodec") val videoCodec: String? = null,
     @SerialName("acodec") val audioCodec: String? = null,
     val formats: List<Format>? = null,
@@ -249,8 +257,14 @@ data class PlaylistEntry(
         if (mediaKind() in setOf("Video", "Photo") && hasSoundtrack()) {
             details += "soundtrack"
         }
-        val streamCount = mediaCandidates().size
-        if (streamCount > 1) details += "$streamCount direct streams"
+        val candidates = mediaCandidates()
+        if (mediaKind() == "Video") {
+            candidates.filter { it.hasVideo }
+                .maxByOrNull { (it.height ?: 0.0) * 10000 + (it.bitrateKbps ?: 0.0) }
+                ?.height?.takeIf { it > 0 }
+                ?.let { details += "${it.toInt()}p" }
+        }
+        if (candidates.size > 1) details += "${candidates.size} direct streams"
         return (listOf(mediaKind()) + details).joinToString(" · ")
     }
 
@@ -265,13 +279,15 @@ data class PlaylistEntry(
             width: Double?,
             height: Double?,
             bitrateKbps: Double?,
+            fileSizeBytes: Double? = null,
+            formatNote: String? = null,
         ) {
             val value = candidateUrl?.trim().orEmpty()
             if (!value.startsWith("https://", ignoreCase = true) &&
                 !value.startsWith("http://", ignoreCase = true)
             ) return
             val uri = runCatching { java.net.URI(value) }.getOrNull() ?: return
-            if (uri.host.isNullOrBlank()) return
+            if (uri.host.isNullOrBlank() || uri.userInfo != null || uri.scheme?.lowercase() !in setOf("http", "https")) return
             add(
                 PlaylistMediaCandidate(
                     url = value,
@@ -283,6 +299,8 @@ data class PlaylistEntry(
                     width = width,
                     height = height,
                     bitrateKbps = bitrateKbps,
+                    fileSizeBytes = fileSizeBytes,
+                    formatNote = formatNote,
                 )
             )
         }
@@ -300,9 +318,11 @@ data class PlaylistEntry(
                 null,
                 hasAudio = hasSoundtrack() || directKind == "Audio",
                 hasVideo = directKind == "Video",
-                width = null,
-                height = null,
-                bitrateKbps = null,
+                width = width,
+                height = height,
+                bitrateKbps = tbr,
+                fileSizeBytes = fileSizeApprox,
+                formatNote = formatNote,
             )
         }
 
@@ -324,6 +344,8 @@ data class PlaylistEntry(
                 format.width,
                 format.height,
                 format.tbr ?: format.vbr ?: format.abr,
+                format.fileSize ?: format.fileSizeApprox,
+                format.formatNote,
             )
         }
     }.distinctBy { it.url }

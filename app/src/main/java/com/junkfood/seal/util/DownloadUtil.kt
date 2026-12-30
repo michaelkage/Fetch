@@ -580,10 +580,8 @@ object DownloadUtil {
     private const val CROP_ARTWORK_COMMAND =
         """--ppa "ffmpeg: -c:v mjpeg -vf crop=\"'if(gt(ih,iw),iw,ih)':'if(gt(iw,ih),ih,iw)'\"""""
 
-    private fun String.isDeepSocialCollectionUrl(): Boolean {
-        val source = lowercase(Locale.ROOT)
-        return listOf("instagram.com", "facebook.com", "pinterest.com").any(source::contains)
-    }
+    private fun String.isDeepSocialCollectionUrl(): Boolean =
+        MediaPlatformRouter.shouldInspectCollections(this)
 
     @CheckResult
     fun getPlaylistOrVideoInfo(
