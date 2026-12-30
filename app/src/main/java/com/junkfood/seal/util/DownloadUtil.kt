@@ -168,8 +168,10 @@ object DownloadUtil {
             val sourceHint =
                 if (platform != null) "$platform login may need refreshing."
                 else "The source may require a refreshed login."
-            val hostHint = loginHost?.let { " Sign in to $it." }.orEmpty()
-            return "$sourceHint Open Fetch → Settings → Cookies, refresh that platform's login, then retry.$hostHint Cookie presence alone cannot confirm that a session is still valid."
+            val loginInstruction =
+                loginHost?.let { "Sign in to $it in the opened page." }
+                    ?: "Sign in to the affected site in the opened page."
+            return "$sourceHint Open Fetch → Settings → Cookies → Generate new cookies. $loginInstruction Return to Fetch and retry. Cookie presence alone cannot confirm that a session is still valid."
         }
 
         return when {
