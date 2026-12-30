@@ -5,6 +5,7 @@ import com.junkfood.seal.ui.page.settings.network.CookieSessionHealth
 import com.junkfood.seal.ui.page.settings.network.CookieSessionProbeStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CookieSessionHealthTest {
