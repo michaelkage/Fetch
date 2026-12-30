@@ -14,6 +14,8 @@ class PlaylistEntryTest {
         assertEquals("Photo", PlaylistEntry(ext = "webp").mediaKind())
         assertEquals("Photo", PlaylistEntry(ext = "JPG").mediaKind())
         assertEquals("Video", PlaylistEntry(videoExt = "mp4").mediaKind())
+        assertEquals("Media", PlaylistEntry(audioExt = "none", videoExt = "none").mediaKind())
+        assertEquals(false, PlaylistEntry(audioExt = "none").hasSoundtrack())
         assertEquals(
             "Video",
             PlaylistEntry(videoCodec = "avc1", audioCodec = "none").mediaKind(),
