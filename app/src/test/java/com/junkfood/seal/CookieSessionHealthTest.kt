@@ -65,6 +65,17 @@ class CookieSessionHealthTest {
     }
 
     @Test
+    fun respectsCookiePathScopeWhenPreparingAProbe() {
+        val result =
+            CookieSessionHealth.probe(
+                "Instagram",
+                listOf(Cookie(domain = ".instagram.com", name = "sessionid", value = "valid-looking", path = "/api", secure = true, expiry = 0L)),
+                nowSeconds = 1_800_000_000L,
+            )
+        assertEquals(CookieSessionProbeStatus.NO_COOKIES, result.status)
+    }
+
+    @Test
     fun skipsNetworkProbeWhenNoActiveCookiesExist() {
         val result =
             CookieSessionHealth.probe(
