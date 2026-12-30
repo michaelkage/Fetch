@@ -71,6 +71,14 @@ class PlaylistEntryTest {
                 formats = listOf(com.junkfood.seal.util.Format(vcodec = "avc1", acodec = "aac")),
             ).mediaLabel(),
         )
+        assertEquals(
+            true,
+            PlaylistEntry(formats = listOf(com.junkfood.seal.util.Format(audioExt = "m4a"))).hasSoundtrack(),
+        )
+        assertEquals(
+            "Video",
+            PlaylistEntry(formats = listOf(com.junkfood.seal.util.Format(videoExt = "mp4"))).mediaKind(),
+        )
     }
 
     @Test
