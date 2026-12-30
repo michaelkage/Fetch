@@ -2,6 +2,11 @@ name: Build and publish Fetch
 
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional release tag, for example v2.0.0-alpha.5. Leave blank for a build-only run."
+        required: false
+        type: string
   push:
     branches: [main]
     tags: ["v*"]
@@ -38,7 +43,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Configure release signing
-        if: startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
         env:
           SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
           KEY_ALIAS: ${{ secrets.ALIAS }}
@@ -67,7 +72,10 @@ jobs:
         run: ./gradlew assembleGenericRelease --stacktrace
 
       - name: Validate APK package, version and signatures
+        if: always()
         shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
           set -euo pipefail
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
@@ -84,9 +92,12 @@ jobs:
             version_name="$(sed -n "s/.*versionName='\\([^']*\\)'.*/\\1/p" <<< "$badging" | head -n 1)"
             test -n "$version_name"
             if [[ "$GITHUB_REF" == refs/tags/* ]]; then
-              release_version="${GITHUB_REF_NAME#v}"
+              RELEASE_TAG="$GITHUB_REF_NAME"
+            fi
+            if [[ -n "$RELEASE_TAG" ]]; then
+              release_version="${RELEASE_TAG#v}"
               if [[ "$release_version" != "$version_name" ]]; then
-                echo "::error::Release tag $GITHUB_REF_NAME does not match APK version $version_name"
+                echo "::error::Release tag $RELEASE_TAG does not match APK version $version_name"
                 exit 1
               fi
               "$APKSIGNER" verify --verbose --print-certs "$apk"
@@ -112,11 +123,14 @@ jobs:
           retention-days: 30
 
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ inputs.release_tag || github.ref_name }}
+          target_commitish: ${{ github.sha }}
+          name: Fetch ${{ inputs.release_tag || github.ref_name }}
           generate_release_notes: true
-          prerelease: ${{ contains(github.ref_name, '-') }}
+          prerelease: ${{ contains(inputs.release_tag || github.ref_name, '-') }}
           files: |
             release-assets/*.apk
             release-assets/SHA256SUMS.txt
