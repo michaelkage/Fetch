@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Direct media stream discovery for mixed social playlist entries, including audio-only alternatives and stream counts in the picker.
 - Live cookie-session checks with distinct accepted, login-required, challenge and inconclusive results.
 - Server-provided SHA-256 / MD5 verification and clearer interrupted-download recovery diagnostics.
+- Manual release dispatch can build, sign, verify and publish a tag-matched GitHub Release from the selected commit.
 
 ### Notable changes from v1.13
 
