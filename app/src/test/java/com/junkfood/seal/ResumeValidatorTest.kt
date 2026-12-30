@@ -21,7 +21,7 @@ class ResumeValidatorTest {
         assertFalse(modified.matches(null, "Tue, 02 Jan 2024 00:00:00 GMT"))
     }
 
-    @Test fun acceptsLegacyPartialsWithoutValidator() {
-        assertTrue(requireNotNull(ResumeValidatorStore.fromHeaders(null, null)).matches(null, null))
+    @Test fun legacyPartialsWithoutValidatorsRemainRangeOnly() {
+        assertNull(ResumeValidatorStore.fromHeaders(null, null))
     }
 }
