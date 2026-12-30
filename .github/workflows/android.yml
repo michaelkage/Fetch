@@ -72,7 +72,6 @@ jobs:
         run: ./gradlew assembleGenericRelease --stacktrace
 
       - name: Validate APK package, version and signatures
-        if: always()
         shell: bash
         env:
           RELEASE_TAG: ${{ inputs.release_tag }}
