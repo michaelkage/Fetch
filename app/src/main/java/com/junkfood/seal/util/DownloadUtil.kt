@@ -383,10 +383,15 @@ object DownloadUtil {
                                                 output.fd.sync()
                                             }
                                         }
-                                        if (temporary.length() == 0L) {
-                                            throw IOException("The downloaded file was empty.")
-                                        }
-                                        if (totalBytes > 0L && temporary.length() != totalBytes) {
+                                        val completedBytes = temporary.length()
+                                        if (!MediaDownloadIntegrity.isComplete(
+                                                completedBytes,
+                                                totalBytes.takeIf { it > 0L },
+                                            )
+                                        ) {
+                                            if (completedBytes == 0L) {
+                                                throw IOException("The downloaded file was empty.")
+                                            }
                                             throw IOException("The media download was interrupted. Fetch kept the partial file so it can resume.")
                                         }
                                         if (finalTarget.exists() && !finalTarget.delete()) {
