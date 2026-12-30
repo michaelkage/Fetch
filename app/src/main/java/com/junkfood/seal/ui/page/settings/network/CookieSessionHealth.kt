@@ -97,11 +97,14 @@ internal object CookieSessionHealth {
     ): CookieSessionProbeResult {
         val platform = platforms.firstOrNull { it.name == platformName }
             ?: return CookieSessionProbeResult(platformName, CookieSessionProbeStatus.INCONCLUSIVE)
-        val probePath = runCatching { java.net.URI(platform.probeUrl).path }.getOrDefault("/")
+        val probeUri = runCatching { java.net.URI(platform.probeUrl) }.getOrNull()
+            ?: return CookieSessionProbeResult(platformName, CookieSessionProbeStatus.INCONCLUSIVE)
+        val probeHost = probeUri.host.lowercase()
+        val probePath = probeUri.path.ifBlank { "/" }
         val activeCookies =
             cookies.filter { cookie ->
                 val host = cookie.domain.trimStart('.').lowercase()
-                val matchesDomain = platform.domains.any { domain -> host == domain || host.endsWith(".$domain") }
+                val matchesDomain = probeHost == host || probeHost.endsWith(".$host")
                 val isActive = cookie.expiry == 0L || cookie.expiry > nowSeconds
                 val cookiePath = cookie.path.ifBlank { "/" }
                 val matchesPath =
