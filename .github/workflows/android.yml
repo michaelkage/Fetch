@@ -81,7 +81,14 @@ jobs:
             badging="$("$AAPT" dump badging "$apk")"
             grep -F "package: name='com.michaelkage.fetch'" <<< "$badging"
             grep -F "versionName=" <<< "$badging"
+            version_name="$(sed -n "s/.*versionName='\\([^']*\\)'.*/\\1/p" <<< "$badging" | head -n 1)"
+            test -n "$version_name"
             if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+              release_version="${GITHUB_REF_NAME#v}"
+              if [[ "$release_version" != "$version_name" ]]; then
+                echo "::error::Release tag $GITHUB_REF_NAME does not match APK version $version_name"
+                exit 1
+              fi
               "$APKSIGNER" verify --verbose --print-certs "$apk"
             fi
           done
@@ -109,6 +116,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
           files: |
             release-assets/*.apk
             release-assets/SHA256SUMS.txt
