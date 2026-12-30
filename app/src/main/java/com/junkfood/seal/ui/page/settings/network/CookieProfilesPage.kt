@@ -314,6 +314,14 @@ fun CookieProfilePage(
                                         else MaterialTheme.colorScheme.error
                                 },
                         )
+                        probe?.let {
+                            Text(
+                                text = it.guidance,
+                                modifier = Modifier.padding(top = 3.dp),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         if (probingPlatforms.contains(health.platform)) {
                             Text(
                                 text = "Checking login…",

@@ -51,6 +51,19 @@ class CookieSessionHealthTest {
         assertEquals(CookieSessionProbeStatus.LOGIN_REQUIRED, CookieSessionHealth.classifyProbeResponse(302, "/accounts/login/", ""))
         assertEquals(CookieSessionProbeStatus.CHALLENGE, CookieSessionHealth.classifyProbeResponse(403, "", "checkpoint_required"))
         assertEquals(CookieSessionProbeStatus.INCONCLUSIVE, CookieSessionHealth.classifyProbeResponse(429, "", "rate limited"))
+        assertEquals(CookieSessionProbeStatus.INCONCLUSIVE, CookieSessionHealth.classifyProbeResponse(503, "", "temporarily unavailable"))
+        assertEquals(CookieSessionProbeStatus.LOGIN_REQUIRED, CookieSessionHealth.classifyProbeResponse(200, "", "<form><input type=\"password\"></form>"))
+        assertEquals(CookieSessionProbeStatus.CHALLENGE, CookieSessionHealth.classifyProbeResponse(403, "", ""))
+    }
+
+    @Test
+    fun providesActionableGuidanceWithoutTreatingRateLimitsAsExpiredLogins() {
+        val login = CookieSessionProbeResult("Instagram", CookieSessionProbeStatus.LOGIN_REQUIRED)
+        val challenge = CookieSessionProbeResult("Facebook", CookieSessionProbeStatus.CHALLENGE)
+        val limited = CookieSessionProbeResult("Pinterest", CookieSessionProbeStatus.INCONCLUSIVE)
+        assertTrue(login.guidance.contains("Refresh"))
+        assertTrue(challenge.guidance.contains("complete any challenge"))
+        assertTrue(limited.guidance.contains("do not prove"))
     }
 
     @Test

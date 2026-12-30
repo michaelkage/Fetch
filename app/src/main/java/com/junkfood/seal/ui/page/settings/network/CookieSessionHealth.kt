@@ -32,7 +32,22 @@ internal data class CookieSessionProbeResult(
     val platform: String,
     val status: CookieSessionProbeStatus,
     val httpCode: Int? = null,
-)
+) {
+    val guidance: String
+        get() =
+            when (status) {
+                CookieSessionProbeStatus.VALID ->
+                    "The site returned an authenticated page. This is a good sign, but the downloader may still be blocked on individual posts."
+                CookieSessionProbeStatus.LOGIN_REQUIRED ->
+                    "This session was redirected to sign-in or returned a login page. Refresh this platform's cookies, then check again."
+                CookieSessionProbeStatus.CHALLENGE ->
+                    "The site is asking for verification or restricting automated access. Open the site normally, complete any challenge, then regenerate cookies if needed."
+                CookieSessionProbeStatus.NO_COOKIES ->
+                    "No unexpired cookies match this site's login page. Generate a cookie profile for this exact platform."
+                CookieSessionProbeStatus.INCONCLUSIVE ->
+                    "The site did not provide a reliable answer. Rate limits, server errors and network problems do not prove that the login expired."
+            }
+}
 
 internal object CookieSessionHealth {
     private data class Platform(
@@ -150,11 +165,22 @@ internal object CookieSessionHealth {
         val challengeMarkers =
             listOf("checkpoint", "challenge_required", "challenge/", "captcha", "verify you are human")
         val loginMarkers =
-            listOf("/accounts/login", "login_required", "sign in to continue", "login-form", "accounts.google.com/signin")
+            listOf(
+                "/accounts/login",
+                "login_required",
+                "sign in to continue",
+                "login-form",
+                "accounts.google.com/signin",
+                "type=\"password\"",
+                "name=\"password\"",
+            )
         return when {
-            challengeMarkers.any(responseText::contains) -> CookieSessionProbeStatus.CHALLENGE
-            loginMarkers.any(responseText::contains) -> CookieSessionProbeStatus.LOGIN_REQUIRED
-            code == 401 -> CookieSessionProbeStatus.LOGIN_REQUIRED
+            challengeMarkers.any(responseText::contains) || code == 403 ->
+                CookieSessionProbeStatus.CHALLENGE
+            loginMarkers.any(responseText::contains) || code == 401 ->
+                CookieSessionProbeStatus.LOGIN_REQUIRED
+            code == 429 || code in 500..599 || code in 300..399 ->
+                CookieSessionProbeStatus.INCONCLUSIVE
             code in 200..299 -> CookieSessionProbeStatus.VALID
             else -> CookieSessionProbeStatus.INCONCLUSIVE
         }
