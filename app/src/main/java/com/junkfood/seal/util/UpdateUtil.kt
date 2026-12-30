@@ -221,9 +221,7 @@ object UpdateUtil {
                             val responseLength = body.contentLength()
                             if (expectedSegmentBytes != null &&
                                 responseLength >= 0L &&
-                                !MediaDownloadIntegrity.parseContentRange(
-                                    response.header("Content-Range")
-                                )!!.matchesBodyLength(responseLength)
+                                responseLength != expectedSegmentBytes
                             ) {
                                 throw InvalidMediaRangeException("GitHub returned an APK body length that does not match its resume range.")
                             }
