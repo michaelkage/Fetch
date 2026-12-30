@@ -98,9 +98,13 @@ data class Format(
 
     fun isVideoOnly(): Boolean = acodec == null || acodec == "none"
 
-    fun containsVideo(): Boolean = !vcodec.isNullOrBlank() && !vcodec.equals("none", ignoreCase = true)
+    fun containsVideo(): Boolean =
+        (!vcodec.isNullOrBlank() && !vcodec.equals("none", ignoreCase = true)) ||
+            (!videoExt.isNullOrBlank() && !videoExt.equals("none", ignoreCase = true))
 
-    fun containsAudio(): Boolean = !acodec.isNullOrBlank() && !acodec.equals("none", ignoreCase = true)
+    fun containsAudio(): Boolean =
+        (!acodec.isNullOrBlank() && !acodec.equals("none", ignoreCase = true)) ||
+            (!audioExt.isNullOrBlank() && !audioExt.equals("none", ignoreCase = true))
 }
 
 @Serializable
