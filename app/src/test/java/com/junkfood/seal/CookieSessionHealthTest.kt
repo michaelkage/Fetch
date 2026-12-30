@@ -67,7 +67,14 @@ class CookieSessionHealthTest {
                 listOf(Cookie(domain = ".instagram.com", name = "sessionid", value = "expired", path = "/", secure = true, expiry = 1L)),
                 nowSeconds = 1_800_000_000L,
             )
+        val crossDomain =
+            CookieSessionHealth.probe(
+                "YouTube / Google",
+                listOf(Cookie(domain = ".youtube.com", name = "SID", value = "must-not-leak-to-google", path = "/", secure = true, expiry = 0L)),
+                nowSeconds = 1_800_000_000L,
+            )
         assertEquals(CookieSessionProbeStatus.NO_COOKIES, pathMismatch.status)
         assertEquals(CookieSessionProbeStatus.NO_COOKIES, expired.status)
+        assertEquals(CookieSessionProbeStatus.NO_COOKIES, crossDomain.status)
     }
 }
