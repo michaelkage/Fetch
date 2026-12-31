@@ -357,7 +357,30 @@ data class PlaylistEntry(
                 format.formatNote,
             )
         }
-    }.distinctBy { it.url }
+    }.groupBy { it.url }.values.map { duplicates ->
+        val best = duplicates.maxByOrNull { candidate ->
+            listOf(
+                candidate.extension,
+                candidate.formatId,
+                candidate.width,
+                candidate.height,
+                candidate.bitrateKbps,
+                candidate.fileSizeBytes,
+                candidate.formatNote,
+            ).count { it != null } + (if (candidate.hasAudio) 1 else 0) + (if (candidate.hasVideo) 1 else 0)
+        } ?: duplicates.first()
+        best.copy(
+            hasAudio = duplicates.any { it.hasAudio },
+            hasVideo = duplicates.any { it.hasVideo },
+            extension = best.extension ?: duplicates.firstNotNullOfOrNull { it.extension },
+            formatId = best.formatId ?: duplicates.firstNotNullOfOrNull { it.formatId },
+            width = best.width ?: duplicates.firstNotNullOfOrNull { it.width },
+            height = best.height ?: duplicates.firstNotNullOfOrNull { it.height },
+            bitrateKbps = best.bitrateKbps ?: duplicates.firstNotNullOfOrNull { it.bitrateKbps },
+            fileSizeBytes = best.fileSizeBytes ?: duplicates.firstNotNullOfOrNull { it.fileSizeBytes },
+            formatNote = best.formatNote ?: duplicates.firstNotNullOfOrNull { it.formatNote },
+        )
+    }
 
     fun thumbnailUrl(): String =
         thumbnails
