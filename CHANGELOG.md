@@ -14,7 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Manual release dispatch can build, sign, verify and publish a tag-matched GitHub Release from the selected commit.
 - Recovery Centre analytics count retry attempts, recovered downloads, failures and integrity warnings, while preserving recent completed recovery records through queue backup restoration.
 - Social carousel extraction merges `formats`, `requested_formats` and `requested_downloads` metadata to recover individual streams when extractors return partial entry data; duplicate URLs are removed.
-- Cookie intelligence can check all supported platform sessions in one action, identifies sessions that need refreshing, and retains separate guidance for login failures, verification challenges and inconclusive responses.
+- Cookie intelligence automatically probes recognised platform sessions when cookie data loads, highlights only sessions that require sign-in, and retains separate guidance for login failures, verification challenges and inconclusive responses.
+- Recovery Centre schedules up to three automatic retries for transient failures with 30-second, 2-minute and 10-minute backoff, persists due times across queue backup restoration, and wakes due retries without a continuously active worker.
+- Social extraction merges duplicate stream URLs while retaining the richest available format metadata and combining audio/video capability flags.
 
 ### Notable changes from v1.13
 
