@@ -129,7 +129,20 @@ fun CookieProfilePage(
     var sessionProbeResults by remember { mutableStateOf<Map<String, CookieSessionProbeResult>>(emptyMap()) }
     var probingPlatforms by remember { mutableStateOf<Set<String>>(emptySet()) }
 
-    LaunchedEffect(cookieList) { sessionProbeResults = emptyMap() }
+    LaunchedEffect(cookieList) {
+        sessionProbeResults = emptyMap()
+        if (cookieList.isNotEmpty()) {
+            val platforms = CookieSessionHealth.inspect(cookieList).map { it.platform }
+            probingPlatforms = platforms.toSet()
+            val results = withContext(Dispatchers.IO) {
+                platforms.map { platform -> CookieSessionHealth.probe(platform, cookieList) }
+            }
+            sessionProbeResults = results.associateBy { it.platform }
+            probingPlatforms = emptySet()
+        } else {
+            probingPlatforms = emptySet()
+        }
+    }
 
     var shouldUpdateCookies by remember { mutableStateOf(false) }
 
@@ -288,7 +301,7 @@ fun CookieProfilePage(
                 )
                 Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp)) {
                     Text(
-                        text = "Platform cookie health",
+                        text = "Platform cookie health · automatic check",
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
