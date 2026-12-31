@@ -105,6 +105,7 @@ import com.junkfood.seal.download.Task.DownloadState.FetchingInfo
 import com.junkfood.seal.download.Task.DownloadState.Idle
 import com.junkfood.seal.download.Task.DownloadState.ReadyWithInfo
 import com.junkfood.seal.download.Task.DownloadState.Running
+import com.junkfood.seal.util.RecoveryAnalytics
 import com.junkfood.seal.ui.common.HapticFeedback.slightHapticFeedback
 import com.junkfood.seal.ui.common.LocalDarkTheme
 import com.junkfood.seal.ui.common.LocalFixedColorRoles
@@ -396,6 +397,7 @@ private fun RecoveryOverview(
     activeRecoveryCount: Int,
     recoveryProgress: List<Float>,
     recentEvents: List<Pair<String, Task.RecoveryEvent>>,
+    analytics: com.junkfood.seal.util.RecoveryAnalyticsSnapshot,
     onRetryFailed: () -> Unit,
 ) {
     Card(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
@@ -412,6 +414,11 @@ private fun RecoveryOverview(
             Text(
                 "$retryableCount safe to retry in bulk · $manualReviewCount need attention first",
                 style = MaterialTheme.typography.bodyMedium,
+            )
+            Text(
+                "Recovery history: ${analytics.retryAttempts} attempts · ${analytics.recoveredDownloads} recovered · ${analytics.failedDownloads} failed · ${analytics.integrityWarnings} integrity warnings",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (activeRecoveryCount > 0) {
                 Text(
@@ -518,6 +525,7 @@ fun DownloadPageImplV2(
             }
             .sortedByDescending { it.second.timestampMillis }
             .take(4)
+    val recoveryAnalytics = RecoveryAnalytics.summarize(taskDownloadStateMap.values)
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     var selectedTask by remember { mutableStateOf<Task?>(null) }
@@ -646,6 +654,7 @@ fun DownloadPageImplV2(
                                 activeRecoveryCount = activeRecoveryCount,
                                 recoveryProgress = recoveryProgress,
                                 recentEvents = recentRecoveryEvents,
+                                analytics = recoveryAnalytics,
                                 onRetryFailed = {
                                     retryableTasks.forEach { task ->
                                         onActionPost(task, UiAction.Resume)

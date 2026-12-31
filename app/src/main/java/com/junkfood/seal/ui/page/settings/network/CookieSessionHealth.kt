@@ -33,6 +33,9 @@ internal data class CookieSessionProbeResult(
     val status: CookieSessionProbeStatus,
     val httpCode: Int? = null,
 ) {
+    val requiresCookieRefresh: Boolean
+        get() = status == CookieSessionProbeStatus.LOGIN_REQUIRED || status == CookieSessionProbeStatus.NO_COOKIES
+
     val guidance: String
         get() =
             when (status) {

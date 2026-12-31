@@ -222,6 +222,8 @@ data class PlaylistEntry(
     val height: Double? = null,
     val tbr: Double? = null,
     @SerialName("filesize_approx") val fileSizeApprox: Double? = null,
+    @SerialName("requested_formats") val requestedFormats: List<Format>? = null,
+    @SerialName("requested_downloads") val requestedDownloads: List<RequestedDownload>? = null,
     @SerialName("vcodec") val videoCodec: String? = null,
     @SerialName("acodec") val audioCodec: String? = null,
     val formats: List<Format>? = null,
@@ -327,7 +329,13 @@ data class PlaylistEntry(
             )
         }
 
-        formats.orEmpty().forEach { format ->
+        val discoveredFormats =
+            formats.orEmpty() +
+                requestedFormats.orEmpty() +
+                requestedDownloads.orEmpty().flatMap { requested ->
+                    listOf(requested.toFormat()) + requested.requestedFormats.orEmpty()
+                }
+        discoveredFormats.forEach { format ->
             val hasVideo = format.containsVideo()
             val hasAudio = format.containsAudio()
             val kind = when {

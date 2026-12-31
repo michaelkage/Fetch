@@ -30,6 +30,60 @@ class PlaylistEntryTest {
     }
 
     @Test
+    fun recoversIndividualStreamsFromRequestedDownloadMetadataWhenFormatsAreMissing() {
+        val entry =
+            PlaylistEntry(
+                type = "video",
+                requestedDownloads =
+                    listOf(
+                        com.junkfood.seal.util.RequestedDownload(
+                            formatId = "selected-1080",
+                            formatNote = "1080p",
+                            ext = "mp4",
+                            url = "https://cdn.example/selected.mp4",
+                            vcodec = "avc1",
+                            acodec = "aac",
+                            width = 1920.0,
+                            height = 1080.0,
+                            tbr = 3600.0,
+                        ),
+                    ),
+            )
+        val candidate = entry.mediaCandidates().single()
+        assertEquals("selected-1080", candidate.formatId)
+        assertEquals(1080.0, candidate.height)
+        assertEquals(true, candidate.hasAudio)
+    }
+
+    @Test
+    fun mergesRequestedFormatsAndDeduplicatesRepeatedStreamUrls() {
+        val entry =
+            PlaylistEntry(
+                type = "video",
+                formats = listOf(
+                    com.junkfood.seal.util.Format(
+                        formatId = "base",
+                        url = "https://cdn.example/shared.mp4",
+                        vcodec = "avc1",
+                    ),
+                ),
+                requestedFormats = listOf(
+                    com.junkfood.seal.util.Format(
+                        formatId = "requested",
+                        url = "https://cdn.example/shared.mp4",
+                        vcodec = "avc1",
+                    ),
+                    com.junkfood.seal.util.Format(
+                        formatId = "audio",
+                        url = "https://cdn.example/audio.m4a",
+                        acodec = "aac",
+                    ),
+                ),
+            )
+        assertEquals(2, entry.mediaCandidates().size)
+    }
+
+    @Test
     fun choosesUsableThumbnailAndKeepsFallback() {
         val entry =
             PlaylistEntry(

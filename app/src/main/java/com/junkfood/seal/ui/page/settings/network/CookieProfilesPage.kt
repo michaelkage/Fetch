@@ -292,6 +292,33 @@ fun CookieProfilePage(
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
+                    TextButtonWithIcon(
+                        onClick = {
+                            val platforms = CookieSessionHealth.inspect(cookieList).map { it.platform }
+                            probingPlatforms = probingPlatforms + platforms
+                            scope.launch {
+                                val results =
+                                    withContext(Dispatchers.IO) {
+                                        platforms.map { platform ->
+                                            CookieSessionHealth.probe(platform, cookieList)
+                                        }
+                                    }
+                                sessionProbeResults = sessionProbeResults + results.associateBy { it.platform }
+                                probingPlatforms = probingPlatforms - platforms.toSet()
+                            }
+                        },
+                        icon = Icons.Outlined.Cookie,
+                        text = "Check all logins",
+                    )
+                    val refreshTargets = sessionProbeResults.values.filter { it.requiresCookieRefresh }
+                    if (refreshTargets.isNotEmpty()) {
+                        Text(
+                            text = "Refresh needed: ${refreshTargets.joinToString { it.platform }}",
+                            modifier = Modifier.padding(top = 6.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
                     CookieSessionHealth.inspect(cookieList).forEach { health ->
                         val probe = sessionProbeResults[health.platform]
                         val hasSessionMarker = health.activeSessionMarkers > 0

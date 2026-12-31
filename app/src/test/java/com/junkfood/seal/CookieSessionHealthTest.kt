@@ -5,6 +5,7 @@ import com.junkfood.seal.ui.page.settings.network.CookieSessionHealth
 import com.junkfood.seal.ui.page.settings.network.CookieSessionProbeStatus
 import com.junkfood.seal.ui.page.settings.network.CookieSessionProbeResult
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -66,6 +67,9 @@ class CookieSessionHealthTest {
         assertTrue(login.guidance.contains("Refresh"))
         assertTrue(challenge.guidance.contains("complete any challenge"))
         assertTrue(limited.guidance.contains("do not prove"))
+        assertTrue(login.requiresCookieRefresh)
+        assertFalse(challenge.requiresCookieRefresh)
+        assertFalse(limited.requiresCookieRefresh)
     }
 
     @Test
