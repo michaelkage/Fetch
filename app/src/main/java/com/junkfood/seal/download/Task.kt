@@ -70,6 +70,8 @@ data class Task(
         val viewState: ViewState,
         val recoveryAttempts: Int = 0,
         val recoveryHistory: List<RecoveryEvent> = emptyList(),
+        val autoRecoveryAttempts: Int = 0,
+        val nextRecoveryAtMillis: Long? = null,
     )
 
     @Serializable
