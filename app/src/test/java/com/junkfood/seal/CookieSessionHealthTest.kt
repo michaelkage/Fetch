@@ -70,6 +70,7 @@ class CookieSessionHealthTest {
         assertTrue(login.requiresCookieRefresh)
         assertFalse(challenge.requiresCookieRefresh)
         assertFalse(limited.requiresCookieRefresh)
+        assertFalse(CookieSessionProbeResult("TikTok", CookieSessionProbeStatus.NO_COOKIES).requiresCookieRefresh)
     }
 
     @Test

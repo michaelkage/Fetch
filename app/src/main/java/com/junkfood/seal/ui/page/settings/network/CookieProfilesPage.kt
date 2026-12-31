@@ -292,24 +292,32 @@ fun CookieProfilePage(
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
-                    TextButtonWithIcon(
-                        onClick = {
-                            val platforms = CookieSessionHealth.inspect(cookieList).map { it.platform }
-                            probingPlatforms = probingPlatforms + platforms
-                            scope.launch {
-                                val results =
-                                    withContext(Dispatchers.IO) {
-                                        platforms.map { platform ->
-                                            CookieSessionHealth.probe(platform, cookieList)
+                    if (probingPlatforms.isEmpty()) {
+                        TextButtonWithIcon(
+                            onClick = {
+                                val platforms = CookieSessionHealth.inspect(cookieList).map { it.platform }
+                                probingPlatforms = probingPlatforms + platforms
+                                scope.launch {
+                                    val results =
+                                        withContext(Dispatchers.IO) {
+                                            platforms.map { platform ->
+                                                CookieSessionHealth.probe(platform, cookieList)
+                                            }
                                         }
-                                    }
-                                sessionProbeResults = sessionProbeResults + results.associateBy { it.platform }
-                                probingPlatforms = probingPlatforms - platforms.toSet()
-                            }
-                        },
-                        icon = Icons.Outlined.Cookie,
-                        text = "Check all logins",
-                    )
+                                    sessionProbeResults = sessionProbeResults + results.associateBy { it.platform }
+                                    probingPlatforms = probingPlatforms - platforms.toSet()
+                                }
+                            },
+                            icon = Icons.Outlined.Cookie,
+                            text = "Check all logins",
+                        )
+                    } else {
+                        Text(
+                            text = "Checking ${probingPlatforms.size} platform sessions…",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     val refreshTargets = sessionProbeResults.values.filter { it.requiresCookieRefresh }
                     if (refreshTargets.isNotEmpty()) {
                         Text(
