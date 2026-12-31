@@ -33,6 +33,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -106,6 +107,13 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                 .map { it.countRunning() }
                 .distinctUntilChanged()
                 .collect { if (it > 0) App.startService() else App.stopService() }
+        }
+
+        scope.launch(Dispatchers.IO) {
+            while (true) {
+                delay(15_000L)
+                doYourWork()
+            }
         }
 
         scope.launch(Dispatchers.IO) {
@@ -227,6 +235,12 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
 
     /** Processes pending tasks, prioritizing downloads. */
     private fun doYourWork() {
+        val now = System.currentTimeMillis()
+        taskStateMap.entries.toList().forEach { (task, state) ->
+            if (state.nextRecoveryAtMillis?.let { it <= now } == true && state.downloadState is Error) {
+                task.restartImpl(automatic = true)
+            }
+        }
         if (taskStateMap.countRunning() >= MAX_CONCURRENCY) return
 
         taskStateMap.entries
@@ -294,6 +308,7 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                                 recoveryMessage = recoveryMessage,
                                 retryable = RecoveryRetryPolicy.isRetryable(throwable),
                             )
+                        task.scheduleAutomaticRecovery()
                         NotificationUtil.notifyError(
                             title = viewState.title,
                             textId = R.string.download_error_msg,
@@ -384,6 +399,7 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                                 recoveryMessage = recoveryMessage,
                                 retryable = RecoveryRetryPolicy.isRetryable(throwable),
                             )
+                        task.scheduleAutomaticRecovery()
                         NotificationUtil.notifyError(
                             title = viewState.title,
                             textId = R.string.download_error_msg,
@@ -460,6 +476,7 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                                 recoveryMessage = recoveryMessage,
                                 retryable = RecoveryRetryPolicy.isRetryable(throwable),
                             )
+                        task.scheduleAutomaticRecovery()
                         NotificationUtil.notifyError(
                             title = viewState.title,
                             textId = R.string.download_error_msg,
@@ -506,7 +523,7 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
         return true
     }
 
-    private fun Task.restartImpl() {
+    private fun Task.restartImpl(automatic: Boolean = false) {
         when (val preState = downloadState) {
             is DownloadState.Restartable -> {
                 val previous = state
@@ -519,13 +536,14 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                     previous.copy(
                         downloadState = nextState,
                         recoveryAttempts = previous.recoveryAttempts + 1,
+                        nextRecoveryAtMillis = null,
                         recoveryHistory =
                             (previous.recoveryHistory +
                                 Task.RecoveryEvent(
                                     timestampMillis = System.currentTimeMillis(),
-                                    action = "Retry",
+                                    action = if (automatic) "Automatic retry" else "Retry",
                                     result = "Started",
-                                    details = "A retry was queued.",
+                                    details = if (automatic) "A scheduled automatic retry started." else "A manual retry was queued.",
                                 )).takeLast(20),
                     )
             }
@@ -535,6 +553,27 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
         }
     }
 
+    private fun Task.scheduleAutomaticRecovery() {
+        val previous = state
+        val error = previous.downloadState as? Error ?: return
+        val delays = longArrayOf(30_000L, 120_000L, 600_000L)
+        val attempt = previous.autoRecoveryAttempts
+        if (!error.retryable || attempt >= delays.size) return
+        val delayMillis = delays[attempt]
+        taskStateMap[this] =
+            previous.copy(
+                autoRecoveryAttempts = attempt + 1,
+                nextRecoveryAtMillis = System.currentTimeMillis() + delayMillis,
+                recoveryHistory =
+                    (previous.recoveryHistory +
+                        Task.RecoveryEvent(
+                            timestampMillis = System.currentTimeMillis(),
+                            action = "Automatic retry",
+                            result = "Scheduled",
+                            details = "Temporary failure; retry " + (attempt + 1) + " scheduled in " + (delayMillis / 1000) + " seconds.",
+                        )).takeLast(20),
+            )
+    }
     private fun Task.recordRecoveryEvent(action: String, result: String, details: String = "") {
         val previous = state
         taskStateMap[this] =
@@ -595,6 +634,7 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                                 recoveryMessage = recoveryMessage,
                                 retryable = RecoveryRetryPolicy.isRetryable(throwable),
                             )
+                        task.scheduleAutomaticRecovery()
                         NotificationUtil.notifyError(
                             title = viewState.title,
                             textId = R.string.fetch_info_error_msg,
