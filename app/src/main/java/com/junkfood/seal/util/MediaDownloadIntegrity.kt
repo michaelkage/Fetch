@@ -122,7 +122,7 @@ internal object MediaDownloadIntegrity {
         val value = header?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         val encoded =
             (if (structured) {
-                Regex("""(?:^|,)\\s*sha-512=:([^:]+):""", RegexOption.IGNORE_CASE)
+                Regex("""(?:^|,)\s*sha-512=:([^:]+):""", RegexOption.IGNORE_CASE)
                     .find(value)?.groupValues?.getOrNull(1)
             } else {
                 value.split(',').firstNotNullOfOrNull { part ->
