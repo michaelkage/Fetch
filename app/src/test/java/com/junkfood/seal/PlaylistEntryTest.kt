@@ -72,6 +72,10 @@ class PlaylistEntryTest {
                         formatId = "requested",
                         url = "https://cdn.example/shared.mp4",
                         vcodec = "avc1",
+                        acodec = "aac",
+                        width = 1920.0,
+                        height = 1080.0,
+                        tbr = 3200.0,
                     ),
                     com.junkfood.seal.util.Format(
                         formatId = "audio",
@@ -81,6 +85,11 @@ class PlaylistEntryTest {
                 ),
             )
         assertEquals(2, entry.mediaCandidates().size)
+        val merged = entry.mediaCandidates().first()
+        assertEquals("requested", merged.formatId)
+        assertEquals(1920.0, merged.width)
+        assertEquals(1080.0, merged.height)
+        assertEquals(true, merged.hasAudio)
     }
 
     @Test
