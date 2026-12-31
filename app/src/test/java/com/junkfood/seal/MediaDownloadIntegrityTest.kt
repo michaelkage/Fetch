@@ -61,8 +61,17 @@ class MediaDownloadIntegrityTest {
                 com.junkfood.seal.util.DigestVerification.VERIFIED,
                 MediaDownloadIntegrity.verifyFileDigest(
                     file,
-                    "sha-256=:LPJNul+wow4m6DsqxbninhsWHlwfp0JecwQzYpOLmCQ=:",
+                    "sha-512=:m3HSJL1i83hdltRq0+o9czGb+8KJDKra4t/3JRlnPKcjI8PZm6XBHXx6zG4UuMXaDEZjR1wuXDre9G9zvN7AQw==:",
                     null,
+                    null,
+                ),
+            )
+            assertEquals(
+                com.junkfood.seal.util.DigestVerification.VERIFIED,
+                MediaDownloadIntegrity.verifyFileDigest(
+                    file,
+                    null,
+                    "sha-256=LPJNul+wow4m6DsqxbninhsWHlwfp0JecwQzYpOLmCQ=",
                     null,
                 ),
             )
@@ -77,6 +86,10 @@ class MediaDownloadIntegrityTest {
             assertEquals(
                 com.junkfood.seal.util.DigestVerification.MALFORMED,
                 MediaDownloadIntegrity.verifyFileDigest(file, null, "sha-256=not-base64", null),
+            )
+            assertEquals(
+                com.junkfood.seal.util.DigestVerification.MALFORMED,
+                MediaDownloadIntegrity.verifyFileDigest(file, "sha-512=:too-short:", null, null),
             )
             assertEquals(
                 com.junkfood.seal.util.DigestVerification.NOT_PROVIDED,

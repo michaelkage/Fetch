@@ -81,16 +81,24 @@ internal object MediaDownloadIntegrity {
         digest: String?,
         contentMd5: String?,
     ): DigestVerification {
+        val sha512 =
+            parseSha512(contentDigest, structured = true)
+                ?: parseSha512(digest, structured = false)
         val sha256 =
             parseSha256(contentDigest, structured = true)
                 ?: parseSha256(digest, structured = false)
         val md5 = parseMd5(contentMd5)
         val hasSupportedHeader =
-            contentDigest.orEmpty().contains("sha-256=", ignoreCase = true) ||
+            contentDigest.orEmpty().contains("sha-512=", ignoreCase = true) ||
+                contentDigest.orEmpty().contains("sha-256=", ignoreCase = true) ||
+                digest.orEmpty().contains("sha-512=", ignoreCase = true) ||
                 digest.orEmpty().contains("sha-256=", ignoreCase = true) ||
                 !contentMd5.isNullOrBlank()
-        val expected = sha256?.let { "SHA-256" to it } ?: md5?.let { "MD5" to it }
-            ?: return if (hasSupportedHeader) DigestVerification.MALFORMED else DigestVerification.NOT_PROVIDED
+        val expected =
+            sha512?.let { "SHA-512" to it }
+                ?: sha256?.let { "SHA-256" to it }
+                ?: md5?.let { "MD5" to it }
+                ?: return if (hasSupportedHeader) DigestVerification.MALFORMED else DigestVerification.NOT_PROVIDED
         val actual =
             MessageDigest.getInstance(expected.first).run {
                 file.inputStream().buffered().use { input ->
@@ -108,6 +116,22 @@ internal object MediaDownloadIntegrity {
         } else {
             DigestVerification.MISMATCH
         }
+    }
+
+    private fun parseSha512(header: String?, structured: Boolean): ByteArray? {
+        val value = header?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val encoded =
+            (if (structured) {
+                Regex("""(?:^|,)\\s*sha-512=:([^:]+):""", RegexOption.IGNORE_CASE)
+                    .find(value)?.groupValues?.getOrNull(1)
+            } else {
+                value.split(',').firstNotNullOfOrNull { part ->
+                    val token = part.trim()
+                    if (token.startsWith("sha-512=", ignoreCase = true)) token.substringAfter('=').trim() else null
+                }
+            }) ?: return null
+        val bytes = decodeBase64(encoded) ?: return null
+        return bytes.takeIf { it.size == 64 }
     }
 
     private fun parseSha256(header: String?, structured: Boolean): ByteArray? {
