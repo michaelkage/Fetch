@@ -184,7 +184,7 @@ class PlaylistEntryTest {
         assertEquals(1280.0, candidates[0].width)
         assertEquals("Audio", candidates[1].mediaKind)
         assertEquals("audio-only", candidates[1].formatId)
-        assertEquals("Video · soundtrack · 2 direct streams", entry.mediaLabel())
+        assertEquals("Video · soundtrack · 720p · 2 direct streams", entry.mediaLabel())
     }
 
     @Test

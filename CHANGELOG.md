@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Direct media stream discovery for mixed social playlist entries, including audio-only alternatives and stream counts in the picker.
 - Live cookie-session checks with distinct accepted, login-required, challenge and inconclusive results.
-- Server-provided SHA-256 / MD5 verification and clearer interrupted-download recovery diagnostics.
+- Server-provided SHA-512 / SHA-256 / MD5 verification and clearer interrupted-download recovery diagnostics.
 - Manual release dispatch can build, sign, verify and publish a tag-matched GitHub Release from the selected commit.
 - Recovery Centre analytics count retry attempts, recovered downloads, failures and integrity warnings, while preserving recent completed recovery records through queue backup restoration.
 - Social carousel extraction merges `formats`, `requested_formats` and `requested_downloads` metadata to recover individual streams when extractors return partial entry data; duplicate URLs are removed.
