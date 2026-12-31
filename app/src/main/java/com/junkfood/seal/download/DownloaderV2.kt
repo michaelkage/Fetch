@@ -98,6 +98,7 @@ internal object FakeDownloaderV2 : DownloaderV2 {
 class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComponent {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val taskStateMap = mutableStateMapOf<Task, Task.State>()
+    private val schedulerLock = Any()
     private val snapshotFlow = snapshotFlow { taskStateMap.toMap() }
 
     init {
@@ -234,7 +235,7 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
         get() = id.hashCode()
 
     /** Processes pending tasks, prioritizing downloads. */
-    private fun doYourWork() {
+    private fun doYourWork() = synchronized(schedulerLock) {
         val now = System.currentTimeMillis()
         taskStateMap.entries.toList().forEach { (task, state) ->
             if (state.nextRecoveryAtMillis?.let { it <= now } == true && state.downloadState is Error) {
