@@ -15,7 +15,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: fetch-release-${{ github.ref }}
+  group: fetch-release-v2-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 jobs:
