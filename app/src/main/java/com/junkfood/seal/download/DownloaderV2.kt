@@ -399,7 +399,7 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                                 recoveryMessage = recoveryMessage,
                                 retryable = RecoveryRetryPolicy.isRetryable(throwable),
                             )
-                        task.scheduleAutomaticRecovery()
+                        scheduleAutomaticRecovery()
                         NotificationUtil.notifyError(
                             title = viewState.title,
                             textId = R.string.download_error_msg,
@@ -476,7 +476,7 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                                 recoveryMessage = recoveryMessage,
                                 retryable = RecoveryRetryPolicy.isRetryable(throwable),
                             )
-                        task.scheduleAutomaticRecovery()
+                        scheduleAutomaticRecovery()
                         NotificationUtil.notifyError(
                             title = viewState.title,
                             textId = R.string.download_error_msg,
@@ -634,7 +634,7 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                                 recoveryMessage = recoveryMessage,
                                 retryable = RecoveryRetryPolicy.isRetryable(throwable),
                             )
-                        task.scheduleAutomaticRecovery()
+                        scheduleAutomaticRecovery()
                         NotificationUtil.notifyError(
                             title = viewState.title,
                             textId = R.string.fetch_info_error_msg,
